@@ -119,6 +119,80 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
+--- !u!1 &267851078
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 267851079}
+  - component: {fileID: 267851080}
+  m_Layer: 0
+  m_Name: GoldManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &267851079
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 267851078}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: -1.84143, z: 1.881}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &267851080
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 267851078}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 22824392b53ee9e4aaa1352b04368783, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoldDigManager
+  pickaxeHolder: {fileID: 1916601624}
+  swingSign: 1
+  goldItems:
+  - {fileID: 6459301790878104786}
+  - {fileID: 6395505591800793156}
+  - {fileID: 7050053655810992752}
+  - {fileID: 1638952717590716821}
+  - {fileID: 676975641431072014}
+  - {fileID: 612223497552831024}
+  glowObjects:
+  - {fileID: 707006211480907068}
+  - {fileID: 8709622842617511276}
+  - {fileID: 2824425879861412754}
+  - {fileID: 412968965872116677}
+  - {fileID: 7938105928209438923}
+  - {fileID: 6102594330541115538}
+  bossRequests:
+  - 'Bos: Emas pertama ada di Lapisan 1. Cari di sekitar sini.'
+  - 'Bos: Bagus! Masih ada satu lagi di Lapisan 1.'
+  - 'Bos: Turun ke Lapisan 2. Cari urat emas pertama di sana.'
+  - 'Bos: Masih di Lapisan 2, cari urat emas yang kedua.'
+  - 'Bos: Lapisan 3! Cari emas yang ukurannya lebih besar.'
+  - 'Bos: INI YANG TERBESAR! Gali sampai dapat, ini yang paling saya mau!'
+  digRange: 2.2
+  maxHeightDiff: 3
+  hintRange: 7
+  hitsNormal: 3
+  hitsBig: 6
+  buryDepth: 0.8
+  showMound: 1
 --- !u!1 &631059927
 GameObject:
   m_ObjectHideFlags: 0
@@ -601,6 +675,7 @@ MonoBehaviour:
   localPosition: {x: 0, y: 0.05, z: 0}
   localEuler: {x: 0, y: 0, z: 0}
   sizeMultiplier: 1
+  swingAngle: 0
 --- !u!4 &1916601625
 Transform:
   m_ObjectHideFlags: 0
@@ -34846,3 +34921,4 @@ SceneRoots:
   - {fileID: 1867001082}
   - {fileID: 1916601625}
   - {fileID: 179911750152668877}
+  - {fileID: 267851079}
