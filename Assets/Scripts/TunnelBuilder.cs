@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 #if UNITY_EDITOR
 using UnityEditor;
@@ -6,11 +7,14 @@ using UnityEditor.SceneManagement;
 
 public class TunnelBuilder : MonoBehaviour
 {
+    public enum ExitDir { Auto, PlusX, MinusX, PlusZ, MinusZ }
+
     [System.Serializable]
     public class Tunnel
     {
         public string name = "Lorong";
-        public Transform[] points;   // titik di LANTAI lorong, urut dari lift ke emas
+        public Transform[] points;           // [0]=pusat lift, [1]=emas A, [2]=emas B
+        public ExitDir exit = ExitDir.Auto;  // arah pintu lift menghadap
     }
 
     public Tunnel[] tunnels = new Tunnel[3];
@@ -19,7 +23,12 @@ public class TunnelBuilder : MonoBehaviour
     public float width = 3f;
     public float height = 3f;
     public float wallThickness = 0.4f;
-    public float floorThickness = 1.5f;     // harus lebih besar dari Bury Depth (0.8)
+    public float floorThickness = 1.5f;      // jangan di bawah 1 (emas terkubur 0.8)
+
+    [Header("Dekat Lift")]
+    public float liftHalfSize = 2.5f;        // jarak pusat lift ke tepi lift
+    public float minLeg = 4f;                // lorong lurus minimal keluar dari lift
+    public bool closeEnd = true;             // tutup ujung lorong di emas B
 
     [Header("Tampilan")]
     public Color wallColor = new Color(0.30f, 0.22f, 0.16f);
@@ -79,17 +88,10 @@ public class TunnelBuilder : MonoBehaviour
 
         foreach (var tn in tunnels)
         {
-            if (tn == null || tn.points == null || tn.points.Length < 2 || tn.points[0] == null) continue;
-            var tr = new GameObject(tn.name).transform;
-            tr.SetParent(root.transform, false);
-            float floorY = tn.points[0].position.y;
-
-            for (int i = 0; i < tn.points.Length - 1; i++)
-            {
-                if (tn.points[i] == null || tn.points[i + 1] == null) continue;
-                BuildSegment(tr, tn.points[i].position, tn.points[i + 1].position, floorY,
-                             i == tn.points.Length - 2, wallM, floorM, woodM, lampM);
-            }
+            if (tn == null) continue;
+            var path = BuildPath(tn);
+            if (path.Count < 2) { Debug.LogWarning("[Lorong] " + (tn.name) + ": titik belum lengkap"); continue; }
+            BuildTunnel(root.transform, tn.name, path, wallM, floorM, woodM, lampM);
         }
 #if UNITY_EDITOR
         if (!Application.isPlaying)
@@ -100,62 +102,179 @@ public class TunnelBuilder : MonoBehaviour
 #endif
     }
 
-    private void BuildSegment(Transform parent, Vector3 a, Vector3 b, float floorY, bool capEnd,
-                              Material wall, Material floor, Material wood, Material lamp)
+    // ---------- jalur lorong: keluar dari lift lalu belok siku-siku ----------
+    private List<Vector3> BuildPath(Tunnel tn)
     {
-        Vector3 flat = new Vector3(b.x - a.x, 0f, b.z - a.z);
-        if (flat.sqrMagnitude < 0.01f) return;
+        var pts = new List<Vector3>();
+        if (tn.points == null || tn.points.Length < 2 || tn.points[0] == null || tn.points[1] == null) return pts;
 
-        float len = flat.magnitude + width;
-        var seg = new GameObject("Segmen").transform;
-        seg.SetParent(parent, false);
-        seg.position = new Vector3((a.x + b.x) * 0.5f, floorY, (a.z + b.z) * 0.5f);
-        seg.rotation = Quaternion.LookRotation(flat.normalized);
+        float y = tn.points[0].position.y;
+        Vector3 lift = Flat(tn.points[0].position, y);
+        Vector3 a = Flat(tn.points[1].position, y);
 
+        Vector3 dir = ExitVector(tn.exit, a - lift);
+        Vector3 perp = new Vector3(-dir.z, 0f, dir.x);
+        Vector3 start = lift + dir * liftHalfSize;
+        Add(pts, start);
+
+        float along = Vector3.Dot(a - start, dir);
+        float lateral = Vector3.Dot(a - start, perp);
+        bool straight = Mathf.Abs(lateral) < 0.05f;
+        float leg = straight ? Mathf.Max(along, 0.5f) : Mathf.Max(along, minLeg);
+
+        Vector3 c1 = start + dir * leg;
+        Add(pts, c1);
+        if (!straight) Add(pts, c1 + perp * lateral);
+        Add(pts, a);
+
+        for (int j = 2; j < tn.points.Length; j++)
+        {
+            if (tn.points[j] == null) continue;
+            Vector3 p = Flat(tn.points[j].position, y);
+            Vector3 prev = pts[pts.Count - 1];
+            Vector3 d = p - prev;
+            Vector3 corner = Mathf.Abs(d.x) >= Mathf.Abs(d.z) ? new Vector3(p.x, y, prev.z) : new Vector3(prev.x, y, p.z);
+            Add(pts, corner);
+            Add(pts, p);
+        }
+        return pts;
+    }
+
+    private static void Add(List<Vector3> l, Vector3 p)
+    {
+        if (l.Count == 0 || Vector3.Distance(l[l.Count - 1], p) > 0.05f) l.Add(p);
+    }
+
+    private static Vector3 Flat(Vector3 v, float y) { return new Vector3(v.x, y, v.z); }
+
+    private static Vector3 ExitVector(ExitDir e, Vector3 toward)
+    {
+        switch (e)
+        {
+            case ExitDir.PlusX: return Vector3.right;
+            case ExitDir.MinusX: return Vector3.left;
+            case ExitDir.PlusZ: return Vector3.forward;
+            case ExitDir.MinusZ: return Vector3.back;
+        }
+        if (Mathf.Abs(toward.x) >= Mathf.Abs(toward.z)) return new Vector3(Mathf.Sign(toward.x), 0f, 0f);
+        return new Vector3(0f, 0f, Mathf.Sign(toward.z));
+    }
+
+    // ---------- membangun satu lorong ----------
+    private void BuildTunnel(Transform parentRoot, string name, List<Vector3> path,
+                             Material wallM, Material floorM, Material woodM, Material lampM)
+    {
+        var tr = new GameObject(name).transform;
+        tr.SetParent(parentRoot, false);
+
+        float floorY = path[0].y;
         float halfW = width * 0.5f;
         float outer = width + wallThickness * 2f;
+        float halfO = outer * 0.5f;
+        int segs = path.Count - 1;
 
-        Box(seg, "Lantai", new Vector3(0, -floorThickness * 0.5f, 0), new Vector3(outer, floorThickness, len), floor, true);
-        Box(seg, "Dinding_Kiri", new Vector3(-(halfW + wallThickness * 0.5f), height * 0.5f, 0), new Vector3(wallThickness, height, len), wall, true);
-        Box(seg, "Dinding_Kanan", new Vector3(halfW + wallThickness * 0.5f, height * 0.5f, 0), new Vector3(wallThickness, height, len), wall, true);
-        Box(seg, "Atap", new Vector3(0, height + wallThickness * 0.5f, 0), new Vector3(outer, wallThickness, len), wall, true);
-        if (capEnd)
-            Box(seg, "Penutup", new Vector3(0, height * 0.5f, len * 0.5f - wallThickness * 0.5f), new Vector3(outer, height, wallThickness), wall, true);
+        var rects = new Rect[segs];
+        for (int i = 0; i < segs; i++)
+        {
+            Vector3 a = path[i], b = path[i + 1];
+            float xmin = Mathf.Min(a.x, b.x) - halfW, xmax = Mathf.Max(a.x, b.x) + halfW;
+            float zmin = Mathf.Min(a.z, b.z) - halfW, zmax = Mathf.Max(a.z, b.z) + halfW;
+            rects[i] = new Rect(xmin, zmin, xmax - xmin, zmax - zmin);
+        }
 
         int lanternEvery = Mathf.Max(1, Mathf.RoundToInt(lanternSpacing / supportSpacing));
         int idx = 0;
-        for (float d = supportSpacing * 0.5f; d < len - 0.5f; d += supportSpacing, idx++)
+
+        for (int i = 0; i < segs; i++)
         {
-            float z = -len * 0.5f + d;
-            Box(seg, "Tiang_Kiri", new Vector3(-(halfW - 0.12f), height * 0.5f, z), new Vector3(0.25f, height, 0.25f), wood, false);
-            Box(seg, "Tiang_Kanan", new Vector3(halfW - 0.12f, height * 0.5f, z), new Vector3(0.25f, height, 0.25f), wood, false);
-            Box(seg, "Balok_Atas", new Vector3(0, height - 0.125f, z), new Vector3(width, 0.25f, 0.25f), wood, false);
+            Vector3 a = path[i], b = path[i + 1];
+            Vector3 t = (b - a).normalized;
+            Vector3 perp = new Vector3(-t.z, 0f, t.x);
+            float L = Vector3.Distance(a, b);
+            bool alongX = Mathf.Abs(t.x) > 0.5f;
+            bool last = (i == segs - 1);
 
-            if (idx % lanternEvery == 0)
+            // lantai & atap (satu kotak per segmen, ujung dekat lift tidak diperpanjang)
+            float extS = (i == 0) ? 0f : halfO;
+            float len = L + extS + halfO;
+            Vector3 c = a + t * ((-extS + L + halfO) * 0.5f);
+            Vector3 fs = alongX ? new Vector3(len, floorThickness, outer) : new Vector3(outer, floorThickness, len);
+            Vector3 cs = alongX ? new Vector3(len, wallThickness, outer) : new Vector3(outer, wallThickness, len);
+            Box(tr, "Lantai", new Vector3(c.x, floorY - floorThickness * 0.5f, c.z), fs, floorM, true);
+            Box(tr, "Atap", new Vector3(c.x, floorY + height + wallThickness * 0.5f, c.z), cs, wallM, true);
+
+            // dinding samping (terbuka otomatis di tikungan)
+            float ext = halfW + wallThickness;
+            float s0 = (i == 0) ? 0f : -ext;
+            float s1 = L + ((last && !closeEnd) ? 0f : ext);
+            float run = s1 - s0;
+            int n = Mathf.Max(1, Mathf.CeilToInt(run / 1f));
+            float cl = run / n;
+
+            for (int k = 0; k < n; k++)
             {
-                float side = (idx / lanternEvery) % 2 == 0 ? -1f : 1f;
-                Vector3 lp = new Vector3(side * (halfW - 0.3f), height - 0.6f, z);
-                Box(seg, "Lentera", lp, new Vector3(0.2f, 0.3f, 0.2f), lamp, false);
+                float d = s0 + (k + 0.5f) * cl;
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    Vector3 cc = a + t * d + perp * side * (halfW + wallThickness * 0.5f);
+                    if (InsideOther(cc, rects, i)) continue;
+                    Vector3 ws = alongX ? new Vector3(cl * 1.02f, height, wallThickness) : new Vector3(wallThickness, height, cl * 1.02f);
+                    Box(tr, "Dinding", new Vector3(cc.x, floorY + height * 0.5f, cc.z), ws, wallM, true);
+                }
+            }
 
-                var g = new GameObject("Lampu_Lorong");
-                g.transform.SetParent(seg, false);
-                g.transform.localPosition = lp + new Vector3(-side * 0.3f, 0f, 0f);
-                var li = g.AddComponent<Light>();
-                li.type = LightType.Point;
-                li.color = lanternColor;
-                li.intensity = lanternIntensity;
-                li.range = 8f;
+            // penutup ujung lorong (emas B)
+            if (last && closeEnd)
+            {
+                Vector3 cp = b + t * (halfW + wallThickness * 0.5f);
+                Vector3 ps = alongX ? new Vector3(wallThickness, height, outer) : new Vector3(outer, height, wallThickness);
+                Box(tr, "Penutup", new Vector3(cp.x, floorY + height * 0.5f, cp.z), ps, wallM, true);
+            }
+
+            // tiang kayu & lentera
+            for (float d = supportSpacing * 0.5f; d < L - 0.4f; d += supportSpacing, idx++)
+            {
+                Vector3 p = a + t * d;
+                Vector3 mid = new Vector3(p.x, floorY + height * 0.5f, p.z);
+                Box(tr, "Tiang_Kiri", mid + perp * (halfW - 0.12f), new Vector3(0.25f, height, 0.25f), woodM, false);
+                Box(tr, "Tiang_Kanan", mid - perp * (halfW - 0.12f), new Vector3(0.25f, height, 0.25f), woodM, false);
+                Vector3 bs = alongX ? new Vector3(0.25f, 0.25f, width) : new Vector3(width, 0.25f, 0.25f);
+                Box(tr, "Balok_Atas", new Vector3(p.x, floorY + height - 0.125f, p.z), bs, woodM, false);
+
+                if (idx % lanternEvery == 0)
+                {
+                    float side = ((idx / lanternEvery) % 2 == 0) ? -1f : 1f;
+                    Vector3 lp = new Vector3(p.x, floorY + height - 0.6f, p.z) + perp * side * (halfW - 0.3f);
+                    Box(tr, "Lentera", lp, new Vector3(0.2f, 0.3f, 0.2f), lampM, false);
+
+                    var g = new GameObject("Lampu_Lorong");
+                    g.transform.SetParent(tr, false);
+                    g.transform.position = lp - perp * side * 0.4f;
+                    var li = g.AddComponent<Light>();
+                    li.type = LightType.Point;
+                    li.color = lanternColor;
+                    li.intensity = lanternIntensity;
+                    li.range = 8f;
+                }
             }
         }
     }
 
-    private GameObject Box(Transform parent, string n, Vector3 lp, Vector3 ls, Material m, bool collider)
+    private static bool InsideOther(Vector3 p, Rect[] rects, int self)
+    {
+        Vector2 q = new Vector2(p.x, p.z);
+        for (int j = 0; j < rects.Length; j++)
+            if (j != self && rects[j].Contains(q)) return true;
+        return false;
+    }
+
+    private GameObject Box(Transform parent, string n, Vector3 worldCenter, Vector3 size, Material m, bool collider)
     {
         var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
         go.name = n;
         go.transform.SetParent(parent, false);
-        go.transform.localPosition = lp;
-        go.transform.localScale = ls;
+        go.transform.position = worldCenter;
+        go.transform.localScale = size;
         go.GetComponent<Renderer>().sharedMaterial = m;
         if (!collider)
         {
