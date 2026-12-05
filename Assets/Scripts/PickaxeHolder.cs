@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class PickaxeHolder : MonoBehaviour
@@ -8,7 +9,16 @@ public class PickaxeHolder : MonoBehaviour
     [Header("Tangan yang memegang")]
     public bool useLeftHand = true;
 
-    [Header("Posisi beliung di tangan (atur sampai pas)")]
+    [Header("Pegangan otomatis (disarankan)")]
+    public bool autoAlign = true;
+    [Tooltip("Letak genggaman di gagang: 0 = ujung bawah, 1 = pangkal kepala")]
+    public float gripAlongHandle = 0.35f;
+    [Tooltip("Miring beliung relatif ke karakter (x = condong ke depan)")]
+    public Vector3 tiltEuler = new Vector3(20f, 0f, 0f);
+    [Tooltip("Geser beliung dari telapak (x = kanan, y = atas, z = depan karakter)")]
+    public Vector3 gripOffset = Vector3.zero;
+
+    [Header("Cara lama (dipakai kalau Auto Align mati)")]
     public Vector3 localPosition = new Vector3(0f, 0.05f, 0f);
     public Vector3 localEuler = Vector3.zero;
     public float sizeMultiplier = 1f;
@@ -21,7 +31,7 @@ public class PickaxeHolder : MonoBehaviour
 
     [Header("Gerakan lengan saat mengayun (x = lengan atas, y = siku)")]
     public bool animateArm = true;
-    public float armDirection = 1f;                                  // ganti -1 kalau lengan bergerak terbalik
+    public float armDirection = 1f;
     public Vector2 holdPose = new Vector2(-15f, -35f);
     public Vector2 windupPose = new Vector2(-150f, -60f);
     public Vector2 strikePose = new Vector2(-40f, -15f);
@@ -31,9 +41,17 @@ public class PickaxeHolder : MonoBehaviour
     private Transform _player, _hand, _upperArm, _lowerArm;
     private Transform[] _fingers, _thumb;
     private Quaternion[] _fingerRest, _thumbRest;
+    private Vector3 _worldScale = Vector3.zero;
     private bool _attached;
     private int _phase;
     private float _prev;
+    private float _nextTry;
+
+    // bentuk beliung (dalam ruang lokal beliung)
+    private Vector3 _handleDir = Vector3.up;
+    private Vector3 _bladeAxis = Vector3.forward;
+    private Vector3 _gripLocal = Vector3.zero;
+    private bool _shapeOk;
 
     private static readonly HumanBodyBones[] LeftFingerBones =
     {
@@ -60,35 +78,116 @@ public class PickaxeHolder : MonoBehaviour
 
     private void Start()
     {
+        Attach();
+    }
+
+    private bool Attach()
+    {
         var pmc = FindAnyObjectByType<TambangEmas.PlayerMinerController>();
-        if (pmc == null || pickaxe == null) { Debug.LogError("[Beliung] Pemain atau beliung belum terisi"); return; }
+        if (pmc == null || pickaxe == null)
+        {
+            Debug.LogError("[Beliung] Pemain atau beliung belum terisi");
+            return false;
+        }
         _player = pmc.transform;
 
         var anim = pmc.GetComponentInChildren<Animator>();
-        if (anim == null || !anim.isHuman) { Debug.LogError("[Beliung] Model bukan Humanoid"); return; }
+        if (anim == null || !anim.isHuman)
+        {
+            Debug.LogError("[Beliung] Model bukan Humanoid");
+            return false;
+        }
 
         _hand = anim.GetBoneTransform(useLeftHand ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
         _upperArm = anim.GetBoneTransform(useLeftHand ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
         _lowerArm = anim.GetBoneTransform(useLeftHand ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
-        if (_hand == null) { Debug.LogError("[Beliung] Tulang tangan tidak ditemukan"); return; }
+        if (_hand == null)
+        {
+            Debug.LogError("[Beliung] Tulang tangan tidak ditemukan");
+            return false;
+        }
 
-        Vector3 ws = pickaxe.lossyScale;
+        if (_worldScale == Vector3.zero) _worldScale = pickaxe.lossyScale;
+
         pickaxe.SetParent(_hand, false);
+
+        // matikan fisika beliung supaya tidak jatuh dari tangan atau menabrak karakter
+        foreach (var rb in pickaxe.GetComponentsInChildren<Rigidbody>(true))
+        {
+            rb.isKinematic = true;
+            rb.useGravity = false;
+            rb.detectCollisions = false;
+        }
+        foreach (var col in pickaxe.GetComponentsInChildren<Collider>(true))
+            col.enabled = false;
+
         pickaxe.localPosition = localPosition;
         pickaxe.localEulerAngles = localEuler;
         Vector3 hs = _hand.lossyScale;
-        pickaxe.localScale = new Vector3(ws.x / hs.x, ws.y / hs.y, ws.z / hs.z) * sizeMultiplier;
+        pickaxe.localScale = new Vector3(_worldScale.x / hs.x, _worldScale.y / hs.y, _worldScale.z / hs.z) * sizeMultiplier;
+
+        _shapeOk = ComputeShape();
 
         _fingers = CollectBones(anim, useLeftHand ? LeftFingerBones : RightFingerBones, out _fingerRest);
         _thumb = CollectBones(anim, useLeftHand ? LeftThumbBones : RightThumbBones, out _thumbRest);
 
-        bool any = false;
-        foreach (var f in _fingers) if (f != null) any = true;
-        if (curlFingers && !any)
-            Debug.LogWarning("[Beliung] Model tidak punya tulang jari, genggaman tidak bisa dilengkungkan");
-
         _attached = true;
-        Debug.Log("[Beliung] Beliung dipasang ke tangan " + (useLeftHand ? "kiri" : "kanan"));
+        Debug.Log("[Beliung] Beliung dipasang ke tangan " + (useLeftHand ? "kiri" : "kanan") +
+                  (_shapeOk ? " | bentuk beliung terbaca" : " | bentuk beliung GAGAL dibaca, pakai cara lama"));
+        return true;
+    }
+
+    // membaca bentuk beliung: gagang = sumbu terpanjang, kepala = ujung yang lebih lebar
+    private bool ComputeShape()
+    {
+        var verts = new List<Vector3>();
+        foreach (var mf in pickaxe.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (mf.sharedMesh == null || !mf.sharedMesh.isReadable) continue;
+            Matrix4x4 m = pickaxe.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+            foreach (var v in mf.sharedMesh.vertices) verts.Add(m.MultiplyPoint3x4(v));
+        }
+        foreach (var smr in pickaxe.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        {
+            if (smr.sharedMesh == null || !smr.sharedMesh.isReadable) continue;
+            Mesh baked = new Mesh();
+            smr.BakeMesh(baked);
+            Matrix4x4 m = pickaxe.worldToLocalMatrix * smr.transform.localToWorldMatrix;
+            foreach (var v in baked.vertices) verts.Add(m.MultiplyPoint3x4(v));
+            Destroy(baked);
+        }
+        if (verts.Count < 4) return false;
+
+        var b = new Bounds(verts[0], Vector3.zero);
+        foreach (var v in verts) b.Encapsulate(v);
+
+        Vector3 size = b.size, min = b.min, max = b.max, c = b.center;
+        int ax = (size.x >= size.y && size.x >= size.z) ? 0 : (size.y >= size.z ? 1 : 2);
+        int o1 = (ax + 1) % 3, o2 = (ax + 2) % 3;
+        float a0 = min[ax], a1 = max[ax], len = a1 - a0;
+        if (len < 0.0001f) return false;
+
+        float spreadLow = 0f, spreadHigh = 0f;
+        foreach (var v in verts)
+        {
+            float a = v[ax];
+            float d = new Vector2(v[o1] - c[o1], v[o2] - c[o2]).magnitude;
+            if (a < a0 + 0.2f * len) spreadLow = Mathf.Max(spreadLow, d);
+            if (a > a1 - 0.2f * len) spreadHigh = Mathf.Max(spreadHigh, d);
+        }
+        bool headAtMax = spreadHigh >= spreadLow;
+
+        _handleDir = Vector3.zero;
+        _handleDir[ax] = headAtMax ? 1f : -1f;
+
+        float bottom = headAtMax ? a0 : a1;
+        _gripLocal = c;
+        _gripLocal[ax] = bottom + _handleDir[ax] * gripAlongHandle * len;
+
+        int bladeIdx = size[o1] >= size[o2] ? o1 : o2;
+        _bladeAxis = Vector3.zero;
+        _bladeAxis[bladeIdx] = 1f;
+        return true;
     }
 
     private Transform[] CollectBones(Animator anim, HumanBodyBones[] ids, out Quaternion[] rest)
@@ -105,9 +204,16 @@ public class PickaxeHolder : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (!_attached) return;
+        // pasang ulang otomatis kalau beliung lepas dari tangan
+        if (!_attached || _hand == null || pickaxe == null || pickaxe.parent != _hand)
+        {
+            if (Time.time < _nextTry) return;
+            _nextTry = Time.time + 1f;
+            if (_attached) Debug.LogWarning("[Beliung] Beliung lepas dari tangan, dipasang ulang");
+            _attached = false;
+            if (!Attach()) return;
+        }
 
-        // fase ayunan dibaca dari swingAngle yang dikirim GoldDigManager (biarkan Swing Sign = 1)
         float s = swingAngle;
         switch (_phase)
         {
@@ -139,8 +245,30 @@ public class PickaxeHolder : MonoBehaviour
             CurlGroup(_thumb, _thumbRest, thumbAngle);
         }
 
-        pickaxe.localPosition = localPosition;
-        pickaxe.localRotation = Quaternion.Euler(localEuler);
+        if (autoAlign && _shapeOk)
+        {
+            // gagang tegak (arah dunia), kepala menghadap depan, lalu dimiringkan relatif ke karakter
+            Quaternion q1 = Quaternion.FromToRotation(_handleDir, Vector3.up);
+            Vector3 bw = q1 * _bladeAxis; bw.y = 0f;
+            float ang = 0f;
+            if (bw.sqrMagnitude > 0.0001f)
+            {
+                ang = Vector3.SignedAngle(bw, Vector3.forward, Vector3.up);
+                if (ang > 90f) ang -= 180f; else if (ang < -90f) ang += 180f;
+            }
+            Quaternion r2 = Quaternion.AngleAxis(ang, Vector3.up) * q1;
+            Quaternion rot = _player.rotation * Quaternion.Euler(tiltEuler) * r2;
+
+            pickaxe.rotation = rot;
+            Vector3 target = _hand.position + _player.rotation * gripOffset;
+            float sc = pickaxe.lossyScale.x;
+            pickaxe.position = target - rot * (_gripLocal * sc);
+        }
+        else
+        {
+            pickaxe.localPosition = localPosition;
+            pickaxe.localRotation = Quaternion.Euler(localEuler);
+        }
     }
 
     private void RotateBone(Transform b, float angle, Vector3 axis)
@@ -154,7 +282,7 @@ public class PickaxeHolder : MonoBehaviour
         for (int i = 0; i < bones.Length; i++)
         {
             if (bones[i] == null) continue;
-            float w = (i % 3 == 2) ? 0.7f : 1f;      // ruas ujung melengkung sedikit lebih kecil
+            float w = (i % 3 == 2) ? 0.7f : 1f;
             bones[i].localRotation = rest[i] * Quaternion.AngleAxis(angle * w, ax);
         }
     }
