@@ -72,9 +72,12 @@ public class GoldDigManager : MonoBehaviour
     private Transform _player, _cam;
     private float _surfaceStartY;
     private Vector3[] _pos, _orig, _scale;
-    private bool[] _valid;
+    private bool[] _valid, _revealed;
+    private int[] _itemHits;
     private Renderer[][] _rend;
     private Light[][] _lights;
+    private Collider[][] _cols;
+    private Coroutine[] _riseCoroutines;
     private int _current, _hits;
     private bool _swinging, _done, _dead;
     private string _msg = "";
@@ -146,19 +149,41 @@ public class GoldDigManager : MonoBehaviour
 
         int n = goldItems.Length;
         _pos = new Vector3[n]; _orig = new Vector3[n]; _scale = new Vector3[n];
-        _valid = new bool[n]; _rend = new Renderer[n][]; _lights = new Light[n][];
+        _valid = new bool[n]; _revealed = new bool[n]; _itemHits = new int[n];
+        _rend = new Renderer[n][]; _lights = new Light[n][]; _cols = new Collider[n][];
+        _riseCoroutines = new Coroutine[n];
 
         for (int i = 0; i < n; i++)
         {
             var g = goldItems[i];
-            if (g == null) { _rend[i] = new Renderer[0]; _lights[i] = new Light[0]; continue; }
+            if (g == null) { _rend[i] = new Renderer[0]; _lights[i] = new Light[0]; _cols[i] = new Collider[0]; continue; }
             _valid[i] = true;
 
             _rend[i] = g.GetComponentsInChildren<Renderer>(true);
             _lights[i] = g.GetComponentsInChildren<Light>(true);
+            _cols[i] = g.GetComponentsInChildren<Collider>(true);
 
             Bounds b = new Bounds(g.position, Vector3.zero); bool has = false;
-            foreach (var r in _rend[i]) { if (!has) { b = r.bounds; has = true; } else b.Encapsulate(r.bounds); }
+            foreach (var r in _rend[i])
+            {
+                if (r == null) continue;
+                Bounds rb = r.bounds;
+                if (rb.size.sqrMagnitude > 0.0001f)
+                {
+                    if (!has) { b = rb; has = true; } else b.Encapsulate(rb);
+                }
+            }
+            if (!has)
+            {
+                foreach (var mf in g.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    if (mf == null || mf.sharedMesh == null) continue;
+                    Vector3 wc = mf.transform.TransformPoint(mf.sharedMesh.bounds.center);
+                    Vector3 ws = Vector3.Scale(mf.sharedMesh.bounds.size, mf.transform.lossyScale);
+                    Bounds wb = new Bounds(wc, new Vector3(Mathf.Abs(ws.x), Mathf.Abs(ws.y), Mathf.Abs(ws.z)));
+                    if (!has) { b = wb; has = true; } else b.Encapsulate(wb);
+                }
+            }
             _pos[i] = has ? b.center : g.position;
             _orig[i] = g.position;
             _scale[i] = g.localScale;
@@ -191,6 +216,8 @@ public class GoldDigManager : MonoBehaviour
             foreach (var r in _rend[index]) if (r != null) r.enabled = visible;
         if (_lights[index] != null)
             foreach (var l in _lights[index]) if (l != null) l.enabled = visible;
+        if (_cols[index] != null)
+            foreach (var c in _cols[index]) if (c != null) c.enabled = visible;
         if (index < glowObjects.Length && glowObjects[index] != null)
             glowObjects[index].SetActive(visible);
     }
@@ -334,8 +361,15 @@ public class GoldDigManager : MonoBehaviour
 
     private void SkipInvalid()
     {
-        while (_current < goldItems.Length && !_valid[_current]) _current++;
-        if (_current >= goldItems.Length) _done = true;
+        while (_current < goldItems.Length && (!_valid[_current] || _revealed[_current])) _current++;
+        if (_current >= goldItems.Length)
+        {
+            for (int i = 0; i < goldItems.Length; i++)
+            {
+                if (_valid[i] && !_revealed[i]) { _current = i; return; }
+            }
+            _done = true;
+        }
     }
 
     private void Update()
@@ -605,66 +639,131 @@ public class GoldDigManager : MonoBehaviour
     private void Hit()
     {
         if (_done || _dead) return;
-        Vector3 p = _player.position, g = _pos[_current];
+        Vector3 p = _player.position;
+        float effectiveRange = Mathf.Max(digRange, 2.8f);
+
+        int target = FindDiggableGoldIndex(p, effectiveRange);
+        if (target >= 0)
+        {
+            _itemHits[target]++;
+            _hits = _itemHits[target];
+            int need = (target == goldItems.Length - 1) ? hitsBig : hitsNormal;
+            if (_itemHits[target] >= need)
+            {
+                Reveal(target);
+            }
+            else
+            {
+                // Saat digali, emas langsung mulai tampak menyembul keluar dari tanah tiap pukulan
+                float partial = Mathf.Lerp(0.35f, 0.78f, Mathf.Clamp01((_itemHits[target] - 1f) / Mathf.Max(1f, need - 1f)));
+                SetGoldVisible(target, true);
+                StartRise(target, partial, 0.28f, false);
+                Say("Emas mulai terlihat! Terus gali! (" + _itemHits[target] + "/" + need + ")", 2f);
+            }
+            return;
+        }
+
+        Vector3 g = _pos[_current];
         float horiz = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(g.x, g.z));
         float vert = Mathf.Abs(p.y - g.y);
-
-        if (horiz <= digRange && vert <= maxHeightDiff)
-        {
-            _hits++;
-            int need = (_current == goldItems.Length - 1) ? hitsBig : hitsNormal;
-            if (_hits >= need) Reveal(_current);
-            else Say("Terus gali! (" + _hits + "/" + need + ")", 2f);
-        }
-        else if (horiz <= hintRange && vert <= maxHeightDiff)
+        if (horiz <= hintRange && vert <= maxHeightDiff)
             Say("Tanah terasa padat, sepertinya ada sesuatu di dekat sini...", 2f);
         else
             Say("Tidak ada emas di titik ini.", 2f);
     }
 
+    private int FindDiggableGoldIndex(Vector3 p, float range)
+    {
+        if (_current >= 0 && _current < goldItems.Length && _valid[_current] && !_revealed[_current])
+        {
+            Vector3 cg = _pos[_current];
+            if (Vector2.Distance(new Vector2(p.x, p.z), new Vector2(cg.x, cg.z)) <= range &&
+                Mathf.Abs(p.y - cg.y) <= maxHeightDiff)
+            {
+                return _current;
+            }
+        }
+
+        int best = -1;
+        float bestDist = float.MaxValue;
+        for (int i = 0; i < goldItems.Length; i++)
+        {
+            if (!_valid[i] || _revealed[i]) continue;
+            Vector3 g = _pos[i];
+            float horiz = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(g.x, g.z));
+            float vert = Mathf.Abs(p.y - g.y);
+            if (horiz <= range && vert <= maxHeightDiff && horiz < bestDist)
+            {
+                best = i;
+                bestDist = horiz;
+            }
+        }
+        return best;
+    }
+
     private void Reveal(int i)
     {
+        _revealed[i] = true;
         SetGoldVisible(i, true);
-        StartCoroutine(Rise(i));
+        StartRise(i, 1f, 0.65f, true);
 
         // Emas didapat -> hewan berhenti & hilang
         _goldFoundForStep = true;
         if (_spawnLoopCoroutine != null) StopCoroutine(_spawnLoopCoroutine);
         RemoveAllCreatures();
 
-        _current++;
-        _hits = 0;
+        int revealedCount = 0;
+        for (int k = 0; k < _revealed.Length; k++)
+            if (_valid[k] && _revealed[k]) revealedCount++;
 
-        if (_current >= goldItems.Length)
+        _hits = 0;
+        SkipInvalid();
+
+        if (_done)
         {
-            _done = true;
             Say("EMAS TERBESAR DITEMUKAN! Semua emas terkumpul, lapor ke Bos.", 6f);
         }
         else
         {
-            SkipInvalid();
-            if (!_done)
-            {
-                Say("EMAS DITEMUKAN! (" + _current + "/" + goldItems.Length + ")", 3f);
-                BeginStepCreatureSpawning();
-            }
+            Say("EMAS DITEMUKAN! (" + revealedCount + "/" + goldItems.Length + ")", 3f);
+            BeginStepCreatureSpawning();
         }
     }
 
-    private IEnumerator Rise(int i)
+    private void StartRise(int i, float targetProgress, float duration, bool overshoot)
+    {
+        if (_riseCoroutines[i] != null) StopCoroutine(_riseCoroutines[i]);
+        _riseCoroutines[i] = StartCoroutine(Rise(i, targetProgress, duration, overshoot));
+    }
+
+    private IEnumerator Rise(int i, float targetProgress, float duration, bool overshoot)
     {
         var g = goldItems[i];
-        Vector3 from = _orig[i] + Vector3.down * buryDepth;
-        for (float t = 0f; t < 1f; t += Time.deltaTime / 0.7f)
+        Vector3 buriedPos = _orig[i] + Vector3.down * buryDepth;
+        Vector3 fromPos = g.position;
+        Vector3 toPos = Vector3.Lerp(buriedPos, _orig[i], targetProgress);
+        Vector3 fromScale = g.localScale;
+        Vector3 toScale = _scale[i] * Mathf.Lerp(0.45f, 1f, targetProgress);
+
+        for (float t = 0f; t < 1f; t += Time.deltaTime / Mathf.Max(0.05f, duration))
         {
-            float x = t - 1f;
-            float s = 1f + 2.7f * x * x * x + 1.7f * x * x;   // easeOutBack
-            g.position = Vector3.LerpUnclamped(from, _orig[i], s);
-            g.localScale = _scale[i] * Mathf.Clamp(0.2f + 0.8f * t, 0.2f, 1f);
+            float s;
+            if (overshoot)
+            {
+                float x = t - 1f;
+                s = 1f + 2.7f * x * x * x + 1.7f * x * x;   // easeOutBack
+            }
+            else
+            {
+                s = Mathf.SmoothStep(0f, 1f, t);
+            }
+            g.position = Vector3.LerpUnclamped(fromPos, toPos, s);
+            g.localScale = Vector3.Lerp(fromScale, toScale, Mathf.Clamp01(t));
             yield return null;
         }
-        g.position = _orig[i];
-        g.localScale = _scale[i];
+        g.position = toPos;
+        g.localScale = toScale;
+        _riseCoroutines[i] = null;
     }
 
     private void Say(string m, float sec) { _msg = m; _msgUntil = Time.time + sec; }
@@ -704,8 +803,12 @@ public class GoldDigManager : MonoBehaviour
         }
         else
         {
+            int revealedCount = 0;
+            for (int k = 0; k < _revealed.Length; k++)
+                if (_valid[k] && _revealed[k]) revealedCount++;
+
             int layer = _current / 2 + 1;
-            GUI.Label(new Rect(x + 12, 28, w - 24, 30), "MISI BOS   Emas " + _current + "/" + goldItems.Length, big);
+            GUI.Label(new Rect(x + 12, 28, w - 24, 30), "MISI BOS   Emas " + revealedCount + "/" + goldItems.Length, big);
             string req = (_current < bossRequests.Length) ? bossRequests[_current] : "";
             GUI.Label(new Rect(x + 12, 62, w - 24, 70), req, mid);
 
@@ -713,11 +816,13 @@ public class GoldDigManager : MonoBehaviour
             float horiz = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(g.x, g.z));
             float dy = g.y - p.y;
             bool sameLayer = Mathf.Abs(dy) <= maxHeightDiff;
+            float effectiveRange = Mathf.Max(digRange, 2.8f);
+            bool onAnyDiggable = FindDiggableGoldIndex(p, effectiveRange) >= 0;
             string hint;
 
-            if (dy > maxHeightDiff) hint = "Emas ada LEBIH ATAS. Naik dulu ke Lapisan " + layer + ".";
+            if (onAnyDiggable) hint = "TEPAT DI BAWAHMU! Tekan F untuk menggali.";
+            else if (dy > maxHeightDiff) hint = "Emas ada LEBIH ATAS. Naik dulu ke Lapisan " + layer + ".";
             else if (dy < -maxHeightDiff) hint = "Emas ada LEBIH BAWAH. Turun pakai lift ke Lapisan " + layer + ".";
-            else if (horiz <= digRange) hint = "TEPAT DI BAWAHMU! Tekan F untuk menggali.";
             else if (horiz <= hintRange * 0.5f) hint = "PANAS! Sangat dekat (" + horiz.ToString("0") + " m)";
             else if (horiz <= hintRange) hint = "Hangat (" + horiz.ToString("0") + " m)";
             else hint = "Dingin, jarak " + horiz.ToString("0") + " m";

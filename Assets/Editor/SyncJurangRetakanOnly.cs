@@ -167,12 +167,19 @@ namespace TambangEmas.Editor
             {
                 deathMgr = new GameObject("Jurang_Death_Manager");
             }
-            if (deathMgr.GetComponent<JurangDeathRestart>() == null)
+            var jdr = deathMgr.GetComponent<JurangDeathRestart>();
+            if (jdr == null)
             {
-                deathMgr.AddComponent<JurangDeathRestart>();
+                jdr = deathMgr.AddComponent<JurangDeathRestart>();
             }
+            jdr.instantDropDepth = 0.25f;
+            jdr.instantRestartDelay = 0.45f;
+            EditorUtility.SetDirty(jdr);
             EditorUtility.SetDirty(deathMgr);
             Debug.Log("[SyncJurang] Ensured Jurang_Death_Manager with JurangDeathRestart in scene.");
+
+            // 4. Perbaiki mesh emas yang hilang pada GoldDigManager agar semua emas muncul saat digali
+            RepairBrokenGoldMeshes();
 
             EditorSceneManager.MarkSceneDirty(activeScene);
             EditorSceneManager.SaveOpenScenes();
@@ -250,6 +257,150 @@ namespace TambangEmas.Editor
             if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
             EditorUtility.SetDirty(mat);
             return mat;
+        }
+
+        private static void RepairBrokenGoldMeshes()
+        {
+            const string untitledPath = "Assets/UI/Untitled.fbx";
+            var meshes = new Dictionary<string, Mesh>(StringComparer.Ordinal);
+            foreach (var obj in AssetDatabase.LoadAllAssetsAtPath(untitledPath))
+            {
+                if (obj is Mesh m && !meshes.ContainsKey(m.name))
+                {
+                    meshes[m.name] = m;
+                }
+            }
+
+            var gdm = UnityEngine.Object.FindAnyObjectByType<GoldDigManager>();
+            if (gdm == null || gdm.goldItems == null) return;
+
+            Material matVein = AssetDatabase.LoadAssetAtPath<Material>($"{MatFolder}/Mat_Gold_Vein_Rich.mat");
+            Material matCore = AssetDatabase.LoadAssetAtPath<Material>($"{MatFolder}/Mat_Core_Gold_Expensive.mat");
+
+            string[] scanParts = { "Object_2.001", "Object_3.001", "Object_4.001", "Object_5.003" };
+            Vector3[] fallbackTargets =
+            {
+                new Vector3(0f, -7.58f, 27.15f),
+                new Vector3(0f, -7.58f, 35.15f),
+                new Vector3(0f, -15.59f, 31.15f),
+                new Vector3(0f, -15.59f, 39.15f),
+                new Vector3(0f, -23.62f, 35.15f),
+                new Vector3(0f, -23.40f, 43.15f)
+            };
+            string[] markerNames = { "L1_Emas_A", "L1_Emas_B", "L2_Emas_A", "L2_Emas_B", "L3_Emas_A", "L3_Emas_B" };
+
+            for (int i = 0; i < gdm.goldItems.Length; i++)
+            {
+                Transform g = gdm.goldItems[i];
+                if (g == null) continue;
+
+                if (i == 1 || i == 4)
+                {
+                    foreach (var mf in g.GetComponentsInChildren<MeshFilter>(true))
+                    {
+                        foreach (string part in scanParts)
+                        {
+                            if (mf.name.EndsWith(part, StringComparison.Ordinal) && meshes.TryGetValue(part, out Mesh m))
+                            {
+                                mf.sharedMesh = m;
+                                EditorUtility.SetDirty(mf);
+                                var mc = mf.GetComponent<MeshCollider>();
+                                if (mc != null)
+                                {
+                                    mc.sharedMesh = m;
+                                    EditorUtility.SetDirty(mc);
+                                }
+                                break;
+                            }
+                        }
+                    }
+                }
+                else if (i == 2 || i == 3 || i == 5)
+                {
+                    string meshName = (i == 2) ? "Emas_Tambang_3" : (i == 3 ? "Emas_Tambang_4" : "Emas_Tambang_6_IntiRaksasa");
+                    if (meshes.TryGetValue(meshName, out Mesh m))
+                    {
+                        var mf = g.GetComponent<MeshFilter>();
+                        if (mf != null)
+                        {
+                            mf.sharedMesh = m;
+                            EditorUtility.SetDirty(mf);
+                        }
+                        var mc = g.GetComponent<MeshCollider>();
+                        if (mc != null)
+                        {
+                            mc.sharedMesh = m;
+                            EditorUtility.SetDirty(mc);
+                        }
+                        var mr = g.GetComponent<MeshRenderer>();
+                        Material targetMat = (i == 5) ? matCore : matVein;
+                        if (mr != null && targetMat != null && m.subMeshCount == 1)
+                        {
+                            mr.sharedMaterials = new[] { targetMat };
+                            EditorUtility.SetDirty(mr);
+                        }
+                    }
+                }
+
+                foreach (var r in g.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (!r.enabled)
+                    {
+                        r.enabled = true;
+                        EditorUtility.SetDirty(r);
+                    }
+                }
+
+                // Pusatkan bounds mesh tepat ke titik emas di dalam lorong (tanpa offset pivot Scan3D)
+                if (i >= 1 && i < fallbackTargets.Length)
+                {
+                    Vector3 targetCenter = fallbackTargets[i];
+                    GameObject marker = FindObjectInScene(markerNames[i]);
+                    if (marker != null)
+                    {
+                        targetCenter = marker.transform.position;
+                        if (i == 5) targetCenter.y = -23.40f;
+                    }
+
+                    Bounds b = ComputeWorldMeshBounds(g);
+                    if (b.size.sqrMagnitude > 0.0001f)
+                    {
+                        Vector3 delta = targetCenter - b.center;
+                        g.position += delta;
+                        EditorUtility.SetDirty(g);
+                    }
+                }
+
+                Bounds finalB = ComputeWorldMeshBounds(g);
+                Debug.Log($"[SyncJurang] Gold[{i}] '{g.name}' ready: boundsCenter={finalB.center:F3}, boundsSize={finalB.size:F3}");
+            }
+        }
+
+        private static Bounds ComputeWorldMeshBounds(Transform root)
+        {
+            Bounds b = new Bounds(root.position, Vector3.zero);
+            bool has = false;
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r.bounds.size.sqrMagnitude > 0.0001f)
+                {
+                    if (!has) { b = r.bounds; has = true; }
+                    else b.Encapsulate(r.bounds);
+                }
+            }
+            if (!has)
+            {
+                foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    if (mf.sharedMesh == null) continue;
+                    Vector3 wc = mf.transform.TransformPoint(mf.sharedMesh.bounds.center);
+                    Vector3 ws = Vector3.Scale(mf.sharedMesh.bounds.size, mf.transform.lossyScale);
+                    Bounds wb = new Bounds(wc, new Vector3(Mathf.Abs(ws.x), Mathf.Abs(ws.y), Mathf.Abs(ws.z)));
+                    if (!has) { b = wb; has = true; }
+                    else b.Encapsulate(wb);
+                }
+            }
+            return b;
         }
     }
 }

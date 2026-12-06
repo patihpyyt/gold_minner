@@ -12,18 +12,21 @@ namespace TambangEmas
     public class JurangDeathRestart : MonoBehaviour
     {
         [Header("Pengaturan Deteksi Jurang")]
-        public float fallDepthThreshold = 1.15f;
+        public float instantDropDepth = 0.25f;
         public float liftShaftExclusionHalfSize = 3.1f;
-        public float restartDelaySeconds = 1.8f;
+        public float instantRestartDelay = 0.45f;
         public float abyssVoidY = -31.5f;
 
         private PlayerMinerController _player;
+        private GoldDigManager _goldDigManager;
         private Collider _l1FloorCol;
         private Collider _l2FloorCol;
         private Collider _l3FloorCol;
         private int _rayMask;
         private bool _isDying;
         private Texture2D _overlayTex;
+        private string _deathTitle = "KAMU JATUH KE JURANG!";
+        private string _deathSubtitle = "Karakter mati — Mengulang permainan...";
 
         private void Awake()
         {
@@ -44,6 +47,10 @@ namespace TambangEmas
             if (_player == null)
             {
                 _player = FindFirstObjectByType<PlayerMinerController>();
+            }
+            if (_goldDigManager == null)
+            {
+                _goldDigManager = FindFirstObjectByType<GoldDigManager>();
             }
             if (_l1FloorCol == null)
             {
@@ -73,6 +80,13 @@ namespace TambangEmas
 
             Vector3 p = _player.transform.position;
 
+            // Jika hati habis / jatuh ke lubang GoldDigManager, langsung restart juga agar tidak terjebak
+            if (_goldDigManager != null && _goldDigManager.currentHearts <= 0)
+            {
+                TriggerJurangDeath("KARAKTER MATI!", "Nyawa habis / masuk lubang — Mengulang permainan...");
+                return;
+            }
+
             // Jangan ganggu area poros lift (0, 0) saat pemain naik/turun lift
             if (Mathf.Abs(p.x) <= liftShaftExclusionHalfSize && Mathf.Abs(p.z) <= liftShaftExclusionHalfSize)
             {
@@ -86,29 +100,41 @@ namespace TambangEmas
                 return;
             }
 
-            // 2. Raycast ke bawah: cek apakah pemain sedang jatuh/berada di dalam cekungan jurang L1/L2/L3
+            // 2. Deteksi langsung berdasarkan kedalaman Y jurang L1 / L2 / L3 (kebal terhadap collider L2_Atap_Gua di bawah lubang)
+            bool inL1Chasm = p.y <= (-7.95f - instantDropDepth) && p.y >= -14.80f;
+            bool inL2Chasm = p.y <= (-15.96f - instantDropDepth) && p.y >= -22.80f;
+            bool inL3Chasm = p.y <= (-23.97f - instantDropDepth);
+            if (inL1Chasm || inL2Chasm || inL3Chasm)
+            {
+                TriggerJurangDeath();
+                return;
+            }
+
+            // 3. Cadangan raycast langsung ke collider L1/L2/L3_Lantai_Gua bila belum melewati ambang kedalaman
             if (Physics.Raycast(p + Vector3.up * 0.6f, Vector3.down, out RaycastHit hit, 8.5f, _rayMask, QueryTriggerInteraction.Ignore))
             {
                 Collider c = hit.collider;
-                if (c == _l1FloorCol && p.y <= (-7.95f - fallDepthThreshold) && hit.point.y <= (-7.95f - 0.90f))
+                if (c == _l1FloorCol && p.y <= (-7.95f - instantDropDepth) && hit.point.y <= (-7.95f - instantDropDepth))
                 {
                     TriggerJurangDeath();
                 }
-                else if (c == _l2FloorCol && p.y <= (-15.96f - fallDepthThreshold) && hit.point.y <= (-15.96f - 0.90f))
+                else if (c == _l2FloorCol && p.y <= (-15.96f - instantDropDepth) && hit.point.y <= (-15.96f - instantDropDepth))
                 {
                     TriggerJurangDeath();
                 }
-                else if (c == _l3FloorCol && p.y <= (-23.97f - fallDepthThreshold) && hit.point.y <= (-23.97f - 0.90f))
+                else if (c == _l3FloorCol && p.y <= (-23.97f - instantDropDepth) && hit.point.y <= (-23.97f - instantDropDepth))
                 {
                     TriggerJurangDeath();
                 }
             }
         }
 
-        private void TriggerJurangDeath()
+        private void TriggerJurangDeath(string title = "KAMU JATUH KE JURANG!", string subtitle = "Karakter mati — Mengulang permainan...")
         {
             if (_isDying) return;
             _isDying = true;
+            _deathTitle = title;
+            _deathSubtitle = subtitle;
 
             if (_player != null)
             {
@@ -116,7 +142,7 @@ namespace TambangEmas
             }
 
             // Nolkan hati pada GoldDigManager (jika ada) agar UI hati ikut konsisten saat mati
-            var gdm = FindFirstObjectByType<GoldDigManager>();
+            var gdm = _goldDigManager != null ? _goldDigManager : FindFirstObjectByType<GoldDigManager>();
             if (gdm != null)
             {
                 gdm.currentHearts = 0;
@@ -127,7 +153,7 @@ namespace TambangEmas
 
         private IEnumerator RestartAfterDelay()
         {
-            yield return new WaitForSecondsRealtime(restartDelaySeconds);
+            yield return new WaitForSecondsRealtime(instantRestartDelay);
             Time.timeScale = 1f;
             Scene current = SceneManager.GetActiveScene();
             if (current.buildIndex >= 0)
@@ -165,8 +191,8 @@ namespace TambangEmas
             };
             subStyle.normal.textColor = Color.white;
 
-            GUI.Label(new Rect(0, Screen.height * 0.42f - 40f, Screen.width, 60f), "KAMU JATUH KE JURANG!", titleStyle);
-            GUI.Label(new Rect(0, Screen.height * 0.42f + 26f, Screen.width, 40f), "Karakter mati — Mengulang permainan...", subStyle);
+            GUI.Label(new Rect(0, Screen.height * 0.42f - 40f, Screen.width, 60f), _deathTitle, titleStyle);
+            GUI.Label(new Rect(0, Screen.height * 0.42f + 26f, Screen.width, 40f), _deathSubtitle, subStyle);
         }
     }
 }

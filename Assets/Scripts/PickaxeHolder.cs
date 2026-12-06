@@ -39,6 +39,7 @@ public class PickaxeHolder : MonoBehaviour
     [HideInInspector] public float swingAngle;   // diisi oleh GoldDigManager
 
     private Transform _player, _hand, _upperArm, _lowerArm;
+    private Transform _indexProximal, _middleProximal, _middleIntermediate, _littleProximal, _thumbProximal;
     private Transform[] _fingers, _thumb;
     private Quaternion[] _fingerRest, _thumbRest;
     private Vector3 _worldScale = Vector3.zero;
@@ -101,6 +102,11 @@ public class PickaxeHolder : MonoBehaviour
         _hand = anim.GetBoneTransform(useLeftHand ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
         _upperArm = anim.GetBoneTransform(useLeftHand ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
         _lowerArm = anim.GetBoneTransform(useLeftHand ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
+        _indexProximal = anim.GetBoneTransform(useLeftHand ? HumanBodyBones.LeftIndexProximal : HumanBodyBones.RightIndexProximal);
+        _middleProximal = anim.GetBoneTransform(useLeftHand ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal);
+        _middleIntermediate = anim.GetBoneTransform(useLeftHand ? HumanBodyBones.LeftMiddleIntermediate : HumanBodyBones.RightMiddleIntermediate);
+        _littleProximal = anim.GetBoneTransform(useLeftHand ? HumanBodyBones.LeftLittleProximal : HumanBodyBones.RightLittleProximal);
+        _thumbProximal = anim.GetBoneTransform(useLeftHand ? HumanBodyBones.LeftThumbProximal : HumanBodyBones.RightThumbProximal);
         if (_hand == null)
         {
             Debug.LogError("[Beliung] Tulang tangan tidak ditemukan");
@@ -239,30 +245,56 @@ public class PickaxeHolder : MonoBehaviour
             RotateBone(_lowerArm, pose.y * armDirection, axis);
         }
 
+        // Hitung frame telapak tangan kiri yang sebenarnya (bukan pergelangan tangan saja)
+        Vector3 knuckleMid = (_indexProximal != null && _littleProximal != null)
+            ? (_indexProximal.position + _littleProximal.position) * 0.5f
+            : (_middleProximal != null ? _middleProximal.position : _hand.position + _hand.up * 0.08f);
+
+        Vector3 handOut = knuckleMid - _hand.position;
+        if (handOut.sqrMagnitude < 0.00001f) handOut = _hand.up;
+        handOut.Normalize();
+
+        Vector3 thumbSide = (_indexProximal != null && _littleProximal != null)
+            ? (_indexProximal.position - _littleProximal.position)
+            : (_thumbProximal != null ? (_thumbProximal.position - _hand.position) : _hand.right);
+        if (thumbSide.sqrMagnitude < 0.00001f) thumbSide = _hand.right;
+        thumbSide.Normalize();
+
+        Vector3 palmNormal = useLeftHand
+            ? Vector3.Cross(thumbSide, handOut)
+            : Vector3.Cross(handOut, thumbSide);
+        if (palmNormal.sqrMagnitude < 0.00001f) palmNormal = _hand.forward;
+        palmNormal.Normalize();
+        thumbSide = Vector3.Cross(handOut, useLeftHand ? palmNormal : -palmNormal).normalized;
+
         if (curlFingers)
         {
-            CurlGroup(_fingers, _fingerRest, fingerAngle);
-            CurlGroup(_thumb, _thumbRest, thumbAngle);
+            Vector3 autoFingerAx = ComputeFingerCurlAxis(palmNormal);
+            CurlGroup(_fingers, _fingerRest, fingerAngle, autoFingerAx);
+            CurlGroup(_thumb, _thumbRest, thumbAngle, autoFingerAx);
         }
 
         if (autoAlign && _shapeOk)
         {
-            // gagang tegak (arah dunia), kepala menghadap depan, lalu dimiringkan relatif ke karakter
-            Quaternion q1 = Quaternion.FromToRotation(_handleDir, Vector3.up);
-            Vector3 bw = q1 * _bladeAxis; bw.y = 0f;
-            float ang = 0f;
-            if (bw.sqrMagnitude > 0.0001f)
-            {
-                ang = Vector3.SignedAngle(bw, Vector3.forward, Vector3.up);
-                if (ang > 90f) ang -= 180f; else if (ang < -90f) ang += 180f;
-            }
-            Quaternion r2 = Quaternion.AngleAxis(ang, Vector3.up) * q1;
-            Quaternion rot = _player.rotation * Quaternion.Euler(tiltEuler) * r2;
+            // Posisikan gagang tepat di tengah genggaman telapak tangan (antara pergelangan dan pangkal jari)
+            float handLen = Mathf.Max(0.05f, Vector3.Distance(_hand.position, knuckleMid));
+            Vector3 palmGripPos = Vector3.Lerp(_hand.position, knuckleMid, 0.72f)
+                                  + palmNormal * Mathf.Clamp(handLen * 0.26f, 0.016f, 0.030f)
+                                  + _hand.rotation * gripOffset;
+
+            // Arah gagang melewati kepalan tangan (dari sisi kelingking ke ibu jari/depan) & mata beliung sejajar bidang ayunan
+            Vector3 handleWorldDir = (thumbSide + handOut * 0.14f).normalized;
+            Vector3 bladeWorldDir = Vector3.ProjectOnPlane(handOut, handleWorldDir);
+            if (bladeWorldDir.sqrMagnitude < 0.0001f) bladeWorldDir = palmNormal;
+            bladeWorldDir.Normalize();
+
+            Quaternion localBasis = Quaternion.LookRotation(_bladeAxis, _handleDir);
+            Quaternion worldBasis = Quaternion.LookRotation(bladeWorldDir, handleWorldDir);
+            Quaternion rot = worldBasis * Quaternion.Inverse(localBasis);
 
             pickaxe.rotation = rot;
-            Vector3 target = _hand.position + _player.rotation * gripOffset;
             float sc = pickaxe.lossyScale.x;
-            pickaxe.position = target - rot * (_gripLocal * sc);
+            pickaxe.position = palmGripPos - rot * (_gripLocal * sc);
         }
         else
         {
@@ -271,14 +303,30 @@ public class PickaxeHolder : MonoBehaviour
         }
     }
 
+    private Vector3 ComputeFingerCurlAxis(Vector3 palmNormal)
+    {
+        if (_middleProximal != null && _middleIntermediate != null)
+        {
+            Vector3 fingerDir = (_middleIntermediate.position - _middleProximal.position);
+            if (fingerDir.sqrMagnitude > 0.000001f)
+            {
+                Vector3 curlAxisWorld = Vector3.Cross(fingerDir.normalized, palmNormal);
+                if (curlAxisWorld.sqrMagnitude > 0.00001f)
+                {
+                    return _middleProximal.InverseTransformDirection(curlAxisWorld.normalized).normalized;
+                }
+            }
+        }
+        return fingerAxis.sqrMagnitude < 0.0001f ? Vector3.right : fingerAxis.normalized;
+    }
+
     private void RotateBone(Transform b, float angle, Vector3 axis)
     {
         if (b != null) b.rotation = Quaternion.AngleAxis(angle, axis) * b.rotation;
     }
 
-    private void CurlGroup(Transform[] bones, Quaternion[] rest, float angle)
+    private void CurlGroup(Transform[] bones, Quaternion[] rest, float angle, Vector3 ax)
     {
-        Vector3 ax = fingerAxis.sqrMagnitude < 0.0001f ? Vector3.forward : fingerAxis.normalized;
         for (int i = 0; i < bones.Length; i++)
         {
             if (bones[i] == null) continue;
