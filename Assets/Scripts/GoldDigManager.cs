@@ -92,7 +92,12 @@ public class GoldDigManager : MonoBehaviour
     private bool[] _spotNotified = new bool[3];
 
     private readonly List<GameObject> _activeCreatures = new List<GameObject>();
+    private readonly List<GameObject> _activeMounds = new List<GameObject>();
+    private readonly int[] _layerSpawnedCount = new int[3];
+    private static readonly float[] LayerFloorY = { -7.95f, -15.96f, -23.97f };
+    private static readonly float[] LayerTunnelStartZ = { 19.65f, 23.65f, 27.65f };
     private Coroutine _spawnLoopCoroutine;
+    private int _activePreTunnelLayer = -1;
     private int _spawnedCountForStep;
     private bool _goldFoundForStep;
     private float _nextAttackTime;
@@ -100,7 +105,7 @@ public class GoldDigManager : MonoBehaviour
 
     private bool IsLiftAtSurface()
     {
-        foreach (var mb in FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None))
+        foreach (var mb in FindObjectsByType<MonoBehaviour>())
         {
             if (mb == null) continue;
             string tName = mb.GetType().Name.ToLower();
@@ -192,8 +197,6 @@ public class GoldDigManager : MonoBehaviour
             SetGoldVisible(i, false);
             g.position = _orig[i] + Vector3.down * buryDepth;
         }
-
-        PrebuildUndergroundChasms();
 
         _arrow = MakeArrow();
         _heartFullTex = MakeHeartTexture(new Color(0.92f, 0.16f, 0.22f, 1f));
@@ -376,36 +379,66 @@ public class GoldDigManager : MonoBehaviour
     {
         if (_player == null || _dead) return;
 
-        bool isSubterranean = IsPlayerInSubterraneanArea();
-
-        if (isSubterranean)
+        int preTunnelLayer = GetPlayerPreTunnelLayer(out float floorY, out float tunnelStartZ);
+        if (preTunnelLayer >= 0)
         {
-            EnsureSubterraneanSpotForCurrentLayer();
-            if (!_wasUnderground)
+            _wasUnderground = true;
+            if (_activePreTunnelLayer != preTunnelLayer)
             {
-                _wasUnderground = true;
-                BeginStepCreatureSpawning();
+                _activePreTunnelLayer = preTunnelLayer;
+                BeginLayerCreatureSpawning(preTunnelLayer, floorY, tunnelStartZ);
             }
-            CheckCrackSpotProximity();
-            CheckPitFallInstantDeath();
         }
         else
         {
             _wasUnderground = false;
-            if (_spawnLoopCoroutine != null)
+            if (_activePreTunnelLayer != -1)
             {
-                StopCoroutine(_spawnLoopCoroutine);
-                _spawnLoopCoroutine = null;
+                _activePreTunnelLayer = -1;
+                if (_spawnLoopCoroutine != null)
+                {
+                    StopCoroutine(_spawnLoopCoroutine);
+                    _spawnLoopCoroutine = null;
+                }
+                if (_activeCreatures.Count > 0 || _activeMounds.Count > 0)
+                    RemoveAllCreatures();
             }
-            if (_activeCreatures.Count > 0)
-                RemoveAllCreatures();
         }
 
-        UpdateCreaturesAttackAndChase();
+        UpdateCreaturesAttackAndChase(preTunnelLayer, floorY, tunnelStartZ);
 
         if (_done) return;
         var kb = Keyboard.current;
         if (kb != null && kb.fKey.wasPressedThisFrame && !_swinging) StartCoroutine(Swing());
+    }
+
+    private int GetPlayerPreTunnelLayer(out float floorY, out float tunnelStartZ)
+    {
+        floorY = 0f;
+        tunnelStartZ = 0f;
+        if (_player == null || IsLiftAtSurface()) return -1;
+
+        Vector3 p = _player.position;
+        if (p.y >= _surfaceStartY - surfaceDropMargin) return -1;
+
+        // Jangan muncul di dalam poros lift tengah
+        if (Mathf.Abs(p.x) <= 3.1f && Mathf.Abs(p.z) <= 3.1f) return -1;
+
+        for (int i = 0; i < LayerFloorY.Length; i++)
+        {
+            if (Mathf.Abs(p.y - LayerFloorY[i]) <= 1.8f)
+            {
+                // Hanya aktif di area gua SEBELUM lorong emas; begitu masuk lorong (Z >= tunnelStartZ), tidak muncul lagi
+                if (p.z < LayerTunnelStartZ[i] - 0.35f)
+                {
+                    floorY = LayerFloorY[i];
+                    tunnelStartZ = LayerTunnelStartZ[i];
+                    return i;
+                }
+                return -1;
+            }
+        }
+        return -1;
     }
 
     private void CheckCrackSpotProximity()
@@ -443,108 +476,153 @@ public class GoldDigManager : MonoBehaviour
         }
     }
 
-    // ---------- Hewan Muncul Beberapa Kali & Menyebar (Tidak Menumpuk di 1 Titik) ----------
-    private void BeginStepCreatureSpawning()
+    // ---------- Hewan Bawah Tanah: Muncul 5-6 Kali Per Lapisan Sebelum Lorong Emas ----------
+    private void BeginLayerCreatureSpawning(int layer, float floorY, float tunnelStartZ)
     {
         if (_spawnLoopCoroutine != null) StopCoroutine(_spawnLoopCoroutine);
         RemoveAllCreatures();
-        _spawnedCountForStep = 0;
-        _goldFoundForStep = _done;
 
-        if (!_done && !_dead && IsPlayerInSubterraneanArea())
-            _spawnLoopCoroutine = StartCoroutine(CreatureMultiSpawnRoutine());
+        int maxSpawns = Mathf.Clamp(creatureSpawnCount, 5, 6);
+        if (!_dead && _layerSpawnedCount[layer] < maxSpawns)
+            _spawnLoopCoroutine = StartCoroutine(CreatureLayerSpawnRoutine(layer, floorY, tunnelStartZ, maxSpawns));
     }
 
-    private IEnumerator CreatureMultiSpawnRoutine()
+    private IEnumerator CreatureLayerSpawnRoutine(int layer, float floorY, float tunnelStartZ, int maxSpawns)
     {
-        yield return new WaitForSeconds(0.6f);
+        yield return new WaitForSeconds(0.45f);
 
-        while (!_done && !_dead && !_goldFoundForStep && _spawnedCountForStep < creatureSpawnCount)
+        while (!_dead && _activePreTunnelLayer == layer && _layerSpawnedCount[layer] < maxSpawns)
         {
-            EnsureSubterraneanSpotForCurrentLayer();
-            Transform anchor = GetActiveLayerCrackSpot();
-            if (IsPlayerInSubterraneanArea() && anchor != null)
+            // Batasi maksimal 2 hewan aktif bersamaan agar terasa adil dan rapi
+            if (_activeCreatures.Count < 2 && _player != null &&
+                TryFindPreTunnelSpawnPoint(_player.position, floorY, tunnelStartZ, _layerSpawnedCount[layer] + layer * 7, out Vector3 groundPos))
             {
-                int idx = _spawnedCountForStep;
-                _spawnedCountForStep++;
-
-                // Sebar posisi di sekitar area sebelum lorong (tidak menumpuk di satu titik)
-                float goldenAngle = idx * 2.39996323f; // sudut emas (radian)
-                float dist = Mathf.Lerp(1.6f, creatureSpreadRadius, ((idx % 3) + 1) / 3f);
-                Vector3 spreadOffset = new Vector3(Mathf.Cos(goldenAngle) * dist, 0f, Mathf.Sin(goldenAngle) * dist);
-
-                StartCoroutine(EmergeSingleCreature(anchor.position + spreadOffset, idx + 1));
+                int seed = layer * 10 + _layerSpawnedCount[layer];
+                _layerSpawnedCount[layer]++;
+                if (_layerSpawnedCount[layer] == 1)
+                {
+                    Say($"Awas! Hewan bawah tanah muncul di Lapisan {layer + 1} sebelum lorong!", 2.8f);
+                }
+                StartCoroutine(EmergeSingleCreature(groundPos, layer, floorY, seed));
             }
-            yield return new WaitForSeconds(creatureSpawnInterval);
+            yield return new WaitForSeconds(Mathf.Clamp(creatureSpawnInterval, 1.4f, 2.5f));
         }
+        _spawnLoopCoroutine = null;
     }
 
-    private Transform GetActiveLayerCrackSpot()
+    private bool TryFindPreTunnelSpawnPoint(Vector3 playerPos, float floorY, float tunnelStartZ, int seed, out Vector3 groundPos)
     {
-        int layer = Mathf.Clamp(_current / 2, 0, 2);
-        if (_resolvedSpots[layer] != null) return _resolvedSpots[layer];
-        for (int i = 0; i < _resolvedSpots.Length; i++)
-            if (_resolvedSpots[i] != null) return _resolvedSpots[i];
-        return null;
+        groundPos = Vector3.zero;
+        int mask = ~(1 << 2);
+        Vector2 pXZ = new Vector2(playerPos.x, playerPos.z);
+
+        for (int attempt = 0; attempt < 16; attempt++)
+        {
+            float angleDeg = ((seed * 67 + attempt * 43) % 360) - 180f;
+            float rad = angleDeg * Mathf.Deg2Rad;
+            float dist = Mathf.Lerp(2.8f, Mathf.Max(3.6f, creatureSpreadRadius + 1.0f), ((attempt % 4) + 1) / 4f);
+
+            float cx = playerPos.x + Mathf.Sin(rad) * dist;
+            float cz = playerPos.z + Mathf.Cos(rad) * dist;
+
+            // Wajib di area lantai gua SEBELUM lorong emas dan di luar poros lift
+            if (cz < 2.5f || cz >= tunnelStartZ - 1.1f) continue;
+            if (Mathf.Abs(cx) <= 3.3f && Mathf.Abs(cz) <= 3.3f) continue;
+
+            if (Physics.Raycast(new Vector3(cx, floorY + 2.2f, cz), Vector3.down, out RaycastHit hit, 3.8f, mask, QueryTriggerInteraction.Ignore))
+            {
+                // Pastikan menyentuh lantai gua yang rata (bukan bibir/dasar jurang atau atap)
+                if (Mathf.Abs(hit.point.y - floorY) <= 0.25f)
+                {
+                    float distToPlayer = Vector2.Distance(new Vector2(hit.point.x, hit.point.z), pXZ);
+                    if (distToPlayer >= 2.2f)
+                    {
+                        groundPos = hit.point;
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
-    private IEnumerator EmergeSingleCreature(Vector3 spawnPos, int variantSeed)
+    private IEnumerator EmergeSingleCreature(Vector3 ground, int layer, float floorY, int variantSeed)
     {
-        if (_goldFoundForStep || _done || _dead || !IsPlayerInSubterraneanArea()) yield break;
+        if (_dead || _activePreTunnelLayer != layer) yield break;
 
-        Vector3 ground = spawnPos;
-        if (Physics.Raycast(spawnPos + Vector3.up * 2.5f, Vector3.down, out RaycastHit hit, 7f, ~(1 << 2), QueryTriggerInteraction.Ignore))
-            ground = hit.point;
+        GameObject mound = TambangEmas.UndergroundCreatureFactory.BuildBurrowMound(ground, 0.7f);
+        mound.transform.localScale = Vector3.one * 0.1f;
+        _activeMounds.Add(mound);
 
-        if (ground.y >= (_surfaceStartY - surfaceDropMargin + 0.5f)) yield break;
-
-        float scaleMult = Mathf.Max(0.5f, creatureScaleMultiplier);
-        Vector3 undergroundStart = ground + Vector3.down * (0.85f * scaleMult);
-        Vector3 surfacePos = ground + Vector3.up * (0.08f * scaleMult);
+        Vector3 undergroundStart = ground + Vector3.down * 1.1f;
+        Vector3 surfacePos = ground;
 
         GameObject prefab = null;
         if (creaturePrefabs != null && creaturePrefabs.Length > 0)
-            prefab = creaturePrefabs[variantSeed % creaturePrefabs.Length];
+            prefab = creaturePrefabs[Mathf.Abs(variantSeed) % creaturePrefabs.Length];
 
         GameObject creature = prefab != null
             ? Instantiate(prefab, undergroundStart, Quaternion.identity)
-            : CreateUndergroundCreature(variantSeed);
+            : TambangEmas.UndergroundCreatureFactory.CreateCreature(variantSeed);
 
+        // Skala proporsional dengan karakter (~1.05x - 1.25x) agar jelas dan tidak kecil/aneh
+        float scaleMult = Mathf.Clamp(creatureScaleMultiplier * 0.6f, 0.95f, 1.35f);
         creature.transform.localScale = creature.transform.localScale * scaleMult;
+        if (_player != null)
+        {
+            Vector3 look = _player.position - ground;
+            look.y = 0f;
+            if (look.sqrMagnitude > 0.01f) creature.transform.rotation = Quaternion.LookRotation(look.normalized);
+        }
         creature.SetActive(true);
         _activeCreatures.Add(creature);
 
+        var anim = creature.GetComponent<TambangEmas.UndergroundCreatureAnim>();
+        if (anim != null) anim.isEmerging = true;
+
+        float emergeDur = Mathf.Max(0.25f, creatureEmergenceDuration);
         float elapsed = 0f;
-        while (elapsed < creatureEmergenceDuration && creature != null && !_goldFoundForStep && !_dead && IsPlayerInSubterraneanArea())
+        while (elapsed < emergeDur && creature != null && !_dead && _activePreTunnelLayer == layer)
         {
             elapsed += Time.deltaTime;
-            float t = Mathf.Clamp01(elapsed / creatureEmergenceDuration);
-            creature.transform.position = Vector3.Lerp(undergroundStart, surfacePos, Mathf.SmoothStep(0f, 1f, t));
+            float t = Mathf.Clamp01(elapsed / emergeDur);
+            float smooth = Mathf.SmoothStep(0f, 1f, t);
+            creature.transform.position = Vector3.Lerp(undergroundStart, surfacePos, smooth);
+            if (mound != null) mound.transform.localScale = Vector3.one * Mathf.Lerp(0.15f, 1f, smooth);
             yield return null;
         }
 
+        if (creature != null) creature.transform.position = surfacePos;
+        if (anim != null) anim.isEmerging = false;
+
+        float activeDur = Mathf.Max(creatureActiveDuration, 6.2f);
         float life = 0f;
-        while (life < creatureActiveDuration && creature != null && !_goldFoundForStep && !_dead && IsPlayerInSubterraneanArea())
+        while (life < activeDur && creature != null && !_dead && _activePreTunnelLayer == layer)
         {
             life += Time.deltaTime;
             yield return null;
         }
 
+        if (anim != null) anim.isEmerging = true;
         if (creature != null)
         {
             Vector3 cur = creature.transform.position;
-            Vector3 dive = cur + Vector3.down * (0.85f * scaleMult);
+            Vector3 dive = cur + Vector3.down * 1.15f;
             float dTime = 0f;
             while (dTime < 0.35f && creature != null)
             {
                 dTime += Time.deltaTime;
-                creature.transform.position = Vector3.Lerp(cur, dive, dTime / 0.35f);
+                float u = dTime / 0.35f;
+                creature.transform.position = Vector3.Lerp(cur, dive, u);
+                if (mound != null) mound.transform.localScale = Vector3.one * Mathf.Lerp(1f, 0.05f, u);
                 yield return null;
             }
         }
 
         _activeCreatures.Remove(creature);
         if (creature != null) Destroy(creature);
+        _activeMounds.Remove(mound);
+        if (mound != null) Destroy(mound);
     }
 
     private void RemoveAllCreatures()
@@ -552,58 +630,81 @@ public class GoldDigManager : MonoBehaviour
         for (int i = _activeCreatures.Count - 1; i >= 0; i--)
             if (_activeCreatures[i] != null) Destroy(_activeCreatures[i]);
         _activeCreatures.Clear();
+
+        for (int i = _activeMounds.Count - 1; i >= 0; i--)
+            if (_activeMounds[i] != null) Destroy(_activeMounds[i]);
+        _activeMounds.Clear();
     }
 
-    private void UpdateCreaturesAttackAndChase()
+    private void UpdateCreaturesAttackAndChase(int preTunnelLayer, float floorY, float tunnelStartZ)
     {
-        if (_player == null || _goldFoundForStep || _done || _dead || !IsPlayerInSubterraneanArea()) return;
+        if (_player == null || _dead || preTunnelLayer < 0) return;
 
-        Transform anchor = GetActiveLayerCrackSpot();
-        bool hitThisFrame = false;
+        int mask = ~(1 << 2);
+        string attackerName = null;
 
         for (int i = _activeCreatures.Count - 1; i >= 0; i--)
         {
             GameObject c = _activeCreatures[i];
             if (c == null) { _activeCreatures.RemoveAt(i); continue; }
 
-            if (anchor != null)
-            {
-                float distFromSpot = Vector2.Distance(new Vector2(c.transform.position.x, c.transform.position.z), new Vector2(anchor.position.x, anchor.position.z));
-                if (distFromSpot > 9.5f)
-                {
-                    Destroy(c);
-                    _activeCreatures.RemoveAt(i);
-                    continue;
-                }
-            }
+            var anim = c.GetComponent<TambangEmas.UndergroundCreatureAnim>();
+            if (anim != null && anim.isEmerging) continue;
 
-            Vector3 playerFlat = new Vector3(_player.position.x, c.transform.position.y, _player.position.z);
-            Vector3 delta = playerFlat - c.transform.position;
+            Vector3 curPos = c.transform.position;
+            Vector3 playerFlat = new Vector3(_player.position.x, curPos.y, _player.position.z);
+            Vector3 delta = playerFlat - curPos;
             float dist = delta.magnitude;
 
-            if (dist > 0.12f)
+            if (dist > 0.05f)
             {
-                c.transform.position += delta.normalized * (creatureMoveSpeed * Time.deltaTime);
-                c.transform.rotation = Quaternion.LookRotation(new Vector3(delta.x, 0f, delta.z));
+                c.transform.rotation = Quaternion.Slerp(
+                    c.transform.rotation,
+                    Quaternion.LookRotation(new Vector3(delta.x, 0f, delta.z)),
+                    Time.deltaTime * 10f
+                );
             }
 
+            bool moved = false;
+            if (dist > Mathf.Max(0.85f, creatureAttackRange * 0.65f))
+            {
+                Vector3 nextPos = curPos + delta.normalized * (creatureMoveSpeed * Time.deltaTime);
+                bool insideTunnel = nextPos.z >= tunnelStartZ - 0.55f;
+                bool insideLift = Mathf.Abs(nextPos.x) <= 3.1f && Mathf.Abs(nextPos.z) <= 3.1f;
+
+                if (!insideTunnel && !insideLift &&
+                    Physics.Raycast(new Vector3(nextPos.x, floorY + 1.5f, nextPos.z), Vector3.down, out RaycastHit hit, 2.6f, mask, QueryTriggerInteraction.Ignore) &&
+                    Mathf.Abs(hit.point.y - floorY) <= 0.28f)
+                {
+                    c.transform.position = new Vector3(nextPos.x, hit.point.y, nextPos.z);
+                    moved = true;
+                }
+            }
+            if (anim != null) anim.SetMoving(moved);
+
             float yDiff = Mathf.Abs(_player.position.y - c.transform.position.y);
-            if (dist <= creatureAttackRange && yDiff <= 2.2f)
-                hitThisFrame = true;
+            if (dist <= creatureAttackRange && yDiff <= 2.0f)
+            {
+                if (Time.time >= _nextAttackTime)
+                {
+                    if (anim != null) anim.TriggerAttack();
+                    attackerName = anim != null ? anim.displayName : "Hewan bawah tanah";
+                }
+            }
         }
 
-        if (hitThisFrame && Time.time >= _nextAttackTime)
+        if (attackerName != null && Time.time >= _nextAttackTime)
         {
             _nextAttackTime = Time.time + attackCooldown;
-            DamagePlayerHearts(heartDamagePerHit);
+            DamagePlayerHearts(heartDamagePerHit, attackerName);
         }
     }
 
-    private void DamagePlayerHearts(int amount)
+    private void DamagePlayerHearts(int amount, string attackerName = "Hewan bawah tanah")
     {
         if (_dead) return;
         currentHearts = Mathf.Max(0, currentHearts - amount);
-        Say("Diserang hewan bawah tanah! Hati berkurang (" + currentHearts + "/" + maxHearts + ")", 2f);
+        Say($"Diserang {attackerName}! Hati berkurang ({currentHearts}/{maxHearts})", 2f);
 
         if (currentHearts <= 0)
         {
@@ -726,7 +827,6 @@ public class GoldDigManager : MonoBehaviour
         else
         {
             Say("EMAS DITEMUKAN! (" + revealedCount + "/" + goldItems.Length + ")", 3f);
-            BeginStepCreatureSpawning();
         }
     }
 
@@ -854,104 +954,7 @@ public class GoldDigManager : MonoBehaviour
     // ---------- Pembantu ----------
     private GameObject CreateUndergroundCreature(int variant)
     {
-        return (variant % 2 == 1) ? BuildSnakeCreature() : BuildScorpionCreature();
-    }
-
-    private Material MakeCreatureMat(Color col)
-    {
-        Shader s = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-        var mat = new Material(s);
-        mat.color = col;
-        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", col);
-        if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.25f);
-        return mat;
-    }
-
-    private void StripCollider(GameObject go)
-    {
-        var col = go.GetComponent<Collider>();
-        if (col != null) Destroy(col);
-    }
-
-    // ---------- Bentuk Ular Tanah ----------
-    private GameObject BuildSnakeCreature()
-    {
-        var root = new GameObject("Ular_Bawah_Tanah");
-        var bodyMat = MakeCreatureMat(new Color(0.24f, 0.46f, 0.16f));
-        var headMat = MakeCreatureMat(new Color(0.16f, 0.34f, 0.11f));
-
-        for (int i = 0; i < 6; i++)
-        {
-            var seg = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            StripCollider(seg);
-            seg.transform.SetParent(root.transform, false);
-            float zPos = -0.45f + i * 0.17f;
-            float xWave = Mathf.Sin(i * 1.1f) * 0.06f;
-            float r = Mathf.Lerp(0.08f, 0.14f, i / 5f);
-            seg.transform.localPosition = new Vector3(xWave, 0.11f, zPos);
-            seg.transform.localScale = new Vector3(r * 2f, r * 1.6f, r * 2.2f);
-            seg.GetComponent<Renderer>().material = bodyMat;
-        }
-
-        var head = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        StripCollider(head);
-        head.transform.SetParent(root.transform, false);
-        head.transform.localPosition = new Vector3(0f, 0.13f, 0.52f);
-        head.transform.localScale = new Vector3(0.24f, 0.16f, 0.28f);
-        head.GetComponent<Renderer>().material = headMat;
-
-        return root;
-    }
-
-    // ---------- Bentuk Kalajengking Tanah ----------
-    private GameObject BuildScorpionCreature()
-    {
-        var root = new GameObject("Kalajengking_Bawah_Tanah");
-        var shellMat = MakeCreatureMat(new Color(0.14f, 0.12f, 0.15f));
-        var clawMat = MakeCreatureMat(new Color(0.55f, 0.16f, 0.14f));
-
-        var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        StripCollider(body);
-        body.transform.SetParent(root.transform, false);
-        body.transform.localPosition = new Vector3(0f, 0.12f, 0f);
-        body.transform.localScale = new Vector3(0.26f, 0.12f, 0.38f);
-        body.GetComponent<Renderer>().material = shellMat;
-
-        for (int side = -1; side <= 1; side += 2)
-        {
-            var arm = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            StripCollider(arm);
-            arm.transform.SetParent(root.transform, false);
-            arm.transform.localPosition = new Vector3(side * 0.22f, 0.12f, 0.24f);
-            arm.transform.localRotation = Quaternion.Euler(0f, side * -22f, 0f);
-            arm.transform.localScale = new Vector3(0.07f, 0.07f, 0.24f);
-            arm.GetComponent<Renderer>().material = clawMat;
-
-            var pincer = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            StripCollider(pincer);
-            pincer.transform.SetParent(root.transform, false);
-            pincer.transform.localPosition = new Vector3(side * 0.28f, 0.12f, 0.38f);
-            pincer.transform.localRotation = Quaternion.Euler(0f, side * 18f, 0f);
-            pincer.transform.localScale = new Vector3(0.09f, 0.08f, 0.16f);
-            pincer.GetComponent<Renderer>().material = clawMat;
-        }
-
-        var tailBase = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        StripCollider(tailBase);
-        tailBase.transform.SetParent(root.transform, false);
-        tailBase.transform.localPosition = new Vector3(0f, 0.22f, -0.24f);
-        tailBase.transform.localRotation = Quaternion.Euler(-45f, 0f, 0f);
-        tailBase.transform.localScale = new Vector3(0.08f, 0.22f, 0.08f);
-        tailBase.GetComponent<Renderer>().material = shellMat;
-
-        var stinger = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        StripCollider(stinger);
-        stinger.transform.SetParent(root.transform, false);
-        stinger.transform.localPosition = new Vector3(0f, 0.34f, -0.32f);
-        stinger.transform.localScale = new Vector3(0.07f, 0.10f, 0.07f);
-        stinger.GetComponent<Renderer>().material = clawMat;
-
-        return root;
+        return TambangEmas.UndergroundCreatureFactory.CreateCreature(variant);
     }
 
     private Texture2D MakeHeartTexture(Color fill)
