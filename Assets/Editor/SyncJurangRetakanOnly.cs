@@ -172,7 +172,7 @@ namespace TambangEmas.Editor
             {
                 jdr = deathMgr.AddComponent<JurangDeathRestart>();
             }
-            jdr.instantDropDepth = 0.25f;
+            jdr.instantDropDepth = 0.95f;
             jdr.instantRestartDelay = 0.45f;
             EditorUtility.SetDirty(jdr);
             EditorUtility.SetDirty(deathMgr);

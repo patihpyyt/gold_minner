@@ -36,13 +36,21 @@ public class PickaxeHolder : MonoBehaviour
     public Vector2 windupPose = new Vector2(-150f, -60f);
     public Vector2 strikePose = new Vector2(-40f, -15f);
 
+    [Header("Status Awal Alat Gali")]
+    [Tooltip("Jika false, pemain harus mengambil beliung dulu di Pos_Mandor_Gubuk sebelum bisa menggali.")]
+    public bool startEquipped = false;
+
     [HideInInspector] public float swingAngle;   // diisi oleh GoldDigManager
+
+    public bool HasPickaxe => _equipped;
+    public bool IsAttached => _attached;
 
     private Transform _player, _hand, _upperArm, _lowerArm;
     private Transform _indexProximal, _middleProximal, _middleIntermediate, _littleProximal, _thumbProximal;
     private Transform[] _fingers, _thumb;
     private Quaternion[] _fingerRest, _thumbRest;
     private Vector3 _worldScale = Vector3.zero;
+    private bool _equipped;
     private bool _attached;
     private int _phase;
     private float _prev;
@@ -79,7 +87,23 @@ public class PickaxeHolder : MonoBehaviour
 
     private void Start()
     {
-        Attach();
+        _equipped = startEquipped;
+        if (_equipped)
+        {
+            Attach();
+        }
+        else if (pickaxe != null && _worldScale == Vector3.zero)
+        {
+            _worldScale = pickaxe.lossyScale;
+        }
+    }
+
+    public bool EquipPickaxe()
+    {
+        _equipped = true;
+        if (_attached && pickaxe != null && _hand != null && pickaxe.parent == _hand)
+            return true;
+        return Attach();
     }
 
     private bool Attach()
@@ -210,6 +234,8 @@ public class PickaxeHolder : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (!_equipped) return;
+
         // pasang ulang otomatis kalau beliung lepas dari tangan
         if (!_attached || _hand == null || pickaxe == null || pickaxe.parent != _hand)
         {

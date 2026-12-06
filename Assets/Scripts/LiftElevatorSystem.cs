@@ -82,6 +82,9 @@ namespace TambangEmas
         private string _hudMessage = "";
         private float _hudMessageTimer = 0f;
 
+        public int CurrentFloor => _currentFloor;
+        public bool IsMoving => _state == ElevatorState.Moving || _state == ElevatorState.ClosingDoorsToMove;
+
         private void Awake()
         {
             AutoResolveSceneReferences();

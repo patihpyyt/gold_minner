@@ -79,6 +79,7 @@ namespace TambangEmas.Editor
             AddEnvironmentColliders(mapRoot);
             SetupUserMinerCharacter(mapRoot);
             SetupLiftSystem();
+            SetupPickaxeAndWorkshop();
 
             EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
             EditorSceneManager.SaveOpenScenes();
@@ -608,6 +609,88 @@ namespace TambangEmas.Editor
             GameObject mgr = new GameObject("Lift_System_Controller");
             mgr.AddComponent<LiftElevatorSystem>();
             Debug.Log("[TambangEmasSetup] Lift_System_Controller configured (lever [E], doors closed-to-open, L0->L1->L2->L3->L0).");
+        }
+
+        [MenuItem("Tools/Tambang Emas/Setup Alat Gali Gubuk && Tukar Emas Bengkel")]
+        public static void SetupPickaxeAndWorkshop()
+        {
+            Scene activeScene = SceneManager.GetActiveScene();
+            if (activeScene.path != TargetScenePath && File.Exists(TargetScenePath))
+            {
+                activeScene = EditorSceneManager.OpenScene(TargetScenePath, OpenSceneMode.Single);
+            }
+
+            var holder = UnityEngine.Object.FindAnyObjectByType<PickaxeHolder>();
+            var gubuk = GameObject.Find("Pos_Mandor_Gubuk");
+            var bengkel = GameObject.Find("Tempat_Kerja_Bengkel_Tambang");
+            var goldMgr = UnityEngine.Object.FindAnyObjectByType<GoldDigManager>();
+
+            if (holder != null)
+            {
+                holder.startEquipped = false;
+                if (holder.pickaxe == null)
+                {
+                    var pGo = GameObject.Find("Beliung_Pickaxe_Pemain");
+                    if (pGo != null) holder.pickaxe = pGo.transform;
+                }
+
+                if (holder.pickaxe != null)
+                {
+                    foreach (var col in holder.pickaxe.GetComponentsInChildren<Collider>(true))
+                    {
+                        col.enabled = false;
+                        EditorUtility.SetDirty(col);
+                    }
+
+                    Vector3 targetFloor = new Vector3(6.25f, 0.18f, 5.05f);
+                    if (Physics.Raycast(new Vector3(targetFloor.x, 1.8f, targetFloor.z), Vector3.down, out RaycastHit hit, 3.0f, ~(1 << 2), QueryTriggerInteraction.Ignore))
+                        targetFloor = hit.point;
+
+                    Bounds b = new Bounds(holder.pickaxe.position, Vector3.zero);
+                    bool has = false;
+                    foreach (var r in holder.pickaxe.GetComponentsInChildren<Renderer>(true))
+                    {
+                        if (!has) { b = r.bounds; has = true; }
+                        else b.Encapsulate(r.bounds);
+                    }
+                    Vector3 desiredCenter = targetFloor + Vector3.up * 0.88f;
+                    if (has && b.size.sqrMagnitude > 0.0001f)
+                        holder.pickaxe.position += (desiredCenter - b.center);
+                    else
+                        holder.pickaxe.position = desiredCenter;
+
+                    EditorUtility.SetDirty(holder.pickaxe);
+                }
+
+                var pickup = holder.GetComponent<PickaxePickup>();
+                if (pickup == null) pickup = holder.gameObject.AddComponent<PickaxePickup>();
+                pickup.pickaxeHolder = holder;
+                pickup.pickaxeVisual = holder.pickaxe;
+                pickup.gubukAnchor = gubuk != null ? gubuk.transform : null;
+
+                EditorUtility.SetDirty(holder);
+                EditorUtility.SetDirty(pickup);
+            }
+
+            if (goldMgr != null)
+            {
+                if (holder != null) goldMgr.pickaxeHolder = holder;
+                if (bengkel != null) goldMgr.workshopTransform = bengkel.transform;
+                EditorUtility.SetDirty(goldMgr);
+            }
+
+            var jdr = UnityEngine.Object.FindAnyObjectByType<JurangDeathRestart>();
+            if (jdr != null)
+            {
+                jdr.instantDropDepth = 0.95f;
+                EditorUtility.SetDirty(jdr);
+            }
+
+            EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+            EditorSceneManager.SaveOpenScenes();
+            AssetDatabase.SaveAssets();
+
+            Debug.Log($"[TambangEmasSetup] PickaxePickup at Pos_Mandor_Gubuk & workshop exchange at Tempat_Kerja_Bengkel_Tambang configured. holder={(holder != null)}, pickaxe={(holder != null && holder.pickaxe != null ? holder.pickaxe.position.ToString("F2") : "null")}, bengkel={(bengkel != null)}");
         }
 
         private static void SetLayerRecursively(GameObject go, int layer)

@@ -12,17 +12,20 @@ namespace TambangEmas
     public class JurangDeathRestart : MonoBehaviour
     {
         [Header("Pengaturan Deteksi Jurang")]
-        public float instantDropDepth = 0.25f;
+        public float instantDropDepth = 0.95f;
         public float liftShaftExclusionHalfSize = 3.1f;
         public float instantRestartDelay = 0.45f;
         public float abyssVoidY = -31.5f;
 
         private PlayerMinerController _player;
+        private CharacterController _playerCc;
         private GoldDigManager _goldDigManager;
+        private LiftElevatorSystem _liftSystem;
         private Collider _l1FloorCol;
         private Collider _l2FloorCol;
         private Collider _l3FloorCol;
         private int _rayMask;
+        private int _activeFloor;
         private bool _isDying;
         private Texture2D _overlayTex;
         private string _deathTitle = "KAMU JATUH KE JURANG!";
@@ -40,6 +43,10 @@ namespace TambangEmas
         {
             Time.timeScale = 1f;
             ResolveSceneObjects();
+            if (_player != null)
+            {
+                _activeFloor = DetectLayerFromY(_player.transform.position.y);
+            }
         }
 
         private void ResolveSceneObjects()
@@ -47,10 +54,15 @@ namespace TambangEmas
             if (_player == null)
             {
                 _player = FindFirstObjectByType<PlayerMinerController>();
+                if (_player != null) _playerCc = _player.GetComponent<CharacterController>();
             }
             if (_goldDigManager == null)
             {
                 _goldDigManager = FindFirstObjectByType<GoldDigManager>();
+            }
+            if (_liftSystem == null)
+            {
+                _liftSystem = FindFirstObjectByType<LiftElevatorSystem>();
             }
             if (_l1FloorCol == null)
             {
@@ -67,6 +79,14 @@ namespace TambangEmas
                 var go = GameObject.Find("L3_Lantai_Gua");
                 if (go != null) _l3FloorCol = go.GetComponent<Collider>();
             }
+        }
+
+        private int DetectLayerFromY(float y)
+        {
+            if (y >= -3.5f) return 0;
+            if (y >= -9.0f) return 1;
+            if (y >= -17.0f) return 2;
+            return 3;
         }
 
         private void Update()
@@ -87,10 +107,31 @@ namespace TambangEmas
                 return;
             }
 
-            // Jangan ganggu area poros lift (0, 0) saat pemain naik/turun lift
-            if (Mathf.Abs(p.x) <= liftShaftExclusionHalfSize && Mathf.Abs(p.z) <= liftShaftExclusionHalfSize)
+            // Jangan ganggu area poros lift (0, 0) atau saat lift bergerak; sinkronkan lantai aktif dari lift
+            bool inLiftShaft = Mathf.Abs(p.x) <= liftShaftExclusionHalfSize && Mathf.Abs(p.z) <= liftShaftExclusionHalfSize;
+            if (inLiftShaft || (_liftSystem != null && _liftSystem.IsMoving))
             {
+                if (_liftSystem != null)
+                {
+                    _activeFloor = _liftSystem.CurrentFloor;
+                }
+                else
+                {
+                    _activeFloor = DetectLayerFromY(p.y);
+                }
                 return;
+            }
+
+            if (_liftSystem != null)
+            {
+                _activeFloor = _liftSystem.CurrentFloor;
+            }
+            else if (_playerCc != null && _playerCc.isGrounded)
+            {
+                if (p.y >= -3.5f) _activeFloor = 0;
+                else if (p.y >= -8.7f && p.y <= -6.5f) _activeFloor = 1;
+                else if (p.y >= -16.7f && p.y <= -14.5f) _activeFloor = 2;
+                else if (p.y >= -24.7f && p.y <= -22.5f) _activeFloor = 3;
             }
 
             // 1. Jika jatuh keluar batas bawah peta
@@ -100,29 +141,34 @@ namespace TambangEmas
                 return;
             }
 
-            // 2. Deteksi langsung berdasarkan kedalaman Y jurang L1 / L2 / L3 (kebal terhadap collider L2_Atap_Gua di bawah lubang)
-            bool inL1Chasm = p.y <= (-7.95f - instantDropDepth) && p.y >= -14.80f;
-            bool inL2Chasm = p.y <= (-15.96f - instantDropDepth) && p.y >= -22.80f;
-            bool inL3Chasm = p.y <= (-23.97f - instantDropDepth);
-            if (inL1Chasm || inL2Chasm || inL3Chasm)
+            // Gunakan minimal 0.85m drop agar loncat di tempat atau lekukan pinggir lantai tidak dianggap masuk jurang
+            float dropDepth = Mathf.Max(instantDropDepth, 0.85f);
+
+            // 2. Deteksi jurang khusus untuk lantai tempat pemain berada (agar loncat di L2/L3 tidak memicu jurang lantai di atasnya)
+            bool fellInCurrentLayer =
+                (_activeFloor == 1 && p.y <= (-7.95f - dropDepth)) ||
+                (_activeFloor == 2 && p.y <= (-15.96f - dropDepth)) ||
+                (_activeFloor == 3 && p.y <= (-23.97f - dropDepth));
+
+            if (fellInCurrentLayer)
             {
                 TriggerJurangDeath();
                 return;
             }
 
-            // 3. Cadangan raycast langsung ke collider L1/L2/L3_Lantai_Gua bila belum melewati ambang kedalaman
+            // 3. Cadangan raycast langsung ke collider L1/L2/L3_Lantai_Gua pada lantai aktif
             if (Physics.Raycast(p + Vector3.up * 0.6f, Vector3.down, out RaycastHit hit, 8.5f, _rayMask, QueryTriggerInteraction.Ignore))
             {
                 Collider c = hit.collider;
-                if (c == _l1FloorCol && p.y <= (-7.95f - instantDropDepth) && hit.point.y <= (-7.95f - instantDropDepth))
+                if (_activeFloor == 1 && c == _l1FloorCol && p.y <= (-7.95f - dropDepth) && hit.point.y <= (-7.95f - dropDepth))
                 {
                     TriggerJurangDeath();
                 }
-                else if (c == _l2FloorCol && p.y <= (-15.96f - instantDropDepth) && hit.point.y <= (-15.96f - instantDropDepth))
+                else if (_activeFloor == 2 && c == _l2FloorCol && p.y <= (-15.96f - dropDepth) && hit.point.y <= (-15.96f - dropDepth))
                 {
                     TriggerJurangDeath();
                 }
-                else if (c == _l3FloorCol && p.y <= (-23.97f - instantDropDepth) && hit.point.y <= (-23.97f - instantDropDepth))
+                else if (_activeFloor == 3 && c == _l3FloorCol && p.y <= (-23.97f - dropDepth) && hit.point.y <= (-23.97f - dropDepth))
                 {
                     TriggerJurangDeath();
                 }
