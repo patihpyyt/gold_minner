@@ -50,9 +50,32 @@ namespace TambangEmas
         private Transform _digTarget;
         private float _digTimer;
         private bool _isRidingLift;
+        private bool _inputBlocked;
 
         public bool IsPullingLever => _pullTimer > 0f;
         public bool IsMining => _digTimer > 0f;
+        public bool IsInputBlocked => _inputBlocked;
+
+        public void SetInputBlocked(bool blocked)
+        {
+            _inputBlocked = blocked;
+            if (blocked)
+            {
+                _animSpeedBlend = 0f;
+                if (characterAnimator != null && characterAnimator.runtimeAnimatorController != null)
+                {
+                    characterAnimator.SetFloat(AnimSpeed, 0f);
+                    characterAnimator.SetFloat(AnimMotionSpeed, 0f);
+                }
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
+            else
+            {
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+            }
+        }
 
         private static readonly int AnimSpeed = Animator.StringToHash("Speed");
         private static readonly int AnimGrounded = Animator.StringToHash("Grounded");
@@ -84,6 +107,13 @@ namespace TambangEmas
 
         private void Update()
         {
+            if (_inputBlocked)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+                UpdateGrounded();
+                return;
+            }
             HandleCursorLock();
             if (_pullTimer > 0f)
             {
@@ -384,7 +414,7 @@ namespace TambangEmas
             if (cameraTransform == null) return;
 
             var mouse = Mouse.current;
-            if (mouse != null && (Cursor.lockState == CursorLockMode.Locked || mouse.rightButton.isPressed))
+            if (!_inputBlocked && mouse != null && (Cursor.lockState == CursorLockMode.Locked || mouse.rightButton.isPressed))
             {
                 Vector2 delta = mouse.delta.ReadValue();
                 _camYaw += delta.x * mouseSensitivity;

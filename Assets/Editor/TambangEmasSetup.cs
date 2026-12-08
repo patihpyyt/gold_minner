@@ -80,6 +80,8 @@ namespace TambangEmas.Editor
             SetupUserMinerCharacter(mapRoot);
             SetupLiftSystem();
             SetupPickaxeAndWorkshop();
+            SetupOfficeMedkits();
+            SetupBossNpc();
 
             EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
             EditorSceneManager.SaveOpenScenes();
@@ -686,11 +688,169 @@ namespace TambangEmas.Editor
                 EditorUtility.SetDirty(jdr);
             }
 
+            SetupOfficeMedkits();
+
             EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
             EditorSceneManager.SaveOpenScenes();
             AssetDatabase.SaveAssets();
 
             Debug.Log($"[TambangEmasSetup] PickaxePickup at Pos_Mandor_Gubuk & workshop exchange at Tempat_Kerja_Bengkel_Tambang configured. holder={(holder != null)}, pickaxe={(holder != null && holder.pickaxe != null ? holder.pickaxe.position.ToString("F2") : "null")}, bengkel={(bengkel != null)}");
+        }
+
+        [MenuItem("Tools/Tambang Emas/Setup 5 Medkit Kantor Proyek")]
+        public static void SetupOfficeMedkits()
+        {
+            Scene activeScene = SceneManager.GetActiveScene();
+            if (activeScene.path != TargetScenePath && File.Exists(TargetScenePath))
+            {
+                activeScene = EditorSceneManager.OpenScene(TargetScenePath, OpenSceneMode.Single);
+            }
+
+            GameObject oldRoot = GameObject.Find("Medkits_Kantor_Proyek");
+            if (oldRoot != null) UnityEngine.Object.DestroyImmediate(oldRoot);
+
+            GameObject kantor = GameObject.Find("Bangunan_Kantor_Proyek");
+            GameObject root = new GameObject("Medkits_Kantor_Proyek");
+            var sys = root.AddComponent<MedkitPickupSystem>();
+            sys.officeBuilding = kantor != null ? kantor.transform : null;
+            sys.medkits.Clear();
+
+            string matFolder = "Assets/Materials/TambangEmas";
+            EnsureAssetFolder(matFolder);
+            Material whiteMat = EnsureMedkitMat($"{matFolder}/Mat_Medkit_White.mat", new Color(0.95f, 0.96f, 0.98f, 1f), 0.45f, null);
+            Material redMat = EnsureMedkitMat($"{matFolder}/Mat_Medkit_RedCross.mat", new Color(0.90f, 0.14f, 0.16f, 1f), 0.35f, new Color(0.90f, 0.14f, 0.16f, 1f) * 0.65f);
+            Material handleMat = EnsureMedkitMat($"{matFolder}/Mat_Medkit_Handle.mat", new Color(0.18f, 0.20f, 0.22f, 1f), 0.30f, null);
+
+            for (int i = 0; i < MedkitPickupSystem.TotalOfficeMedkits; i++)
+            {
+                Vector3 probe = MedkitPickupSystem.DefaultOfficeSpots[i];
+                Vector3 groundPos = probe;
+                if (Physics.Raycast(new Vector3(probe.x, 2.0f, probe.z), Vector3.down, out RaycastHit hit, 3.0f, ~(1 << 2), QueryTriggerInteraction.Ignore))
+                {
+                    groundPos = hit.point;
+                }
+
+                GameObject mk = MedkitPickupSystem.CreateMedkitVisual($"Medkit_Kantor_{i + 1}", groundPos, root.transform, whiteMat, redMat, handleMat);
+                sys.medkits.Add(mk.transform);
+                Debug.Log($"[TambangEmasSetup] Placed Medkit_{i + 1} at {groundPos:F3}");
+            }
+
+            EditorUtility.SetDirty(sys);
+            EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+            EditorSceneManager.SaveOpenScenes();
+            AssetDatabase.SaveAssets();
+        }
+
+        [MenuItem("Tools/Tambang Emas/Setup Bos NPC (Gabung Object_49..73)")]
+        public static void SetupBossNpc()
+        {
+            Scene activeScene = SceneManager.GetActiveScene();
+            if (activeScene.path != TargetScenePath && File.Exists(TargetScenePath))
+            {
+                activeScene = EditorSceneManager.OpenScene(TargetScenePath, OpenSceneMode.Single);
+            }
+
+            GameObject karakterRig = GameObject.Find("Karakter_Bos_Mandor_NPC");
+            Vector3 bosPos = karakterRig != null ? karakterRig.transform.position : new Vector3(3.9f, 0f, 4.4f);
+
+            GameObject bosRoot = GameObject.Find("Bos_Mandor_NPC");
+            if (bosRoot == null)
+            {
+                bosRoot = new GameObject("Bos_Mandor_NPC");
+                bosRoot.transform.position = bosPos;
+                bosRoot.transform.rotation = Quaternion.identity;
+                bosRoot.transform.localScale = Vector3.one;
+            }
+            else
+            {
+                // Pastikan rotasi root sementara identity sebelum reparent dengan worldPositionStays=true
+                bosRoot.transform.position = bosPos;
+                bosRoot.transform.rotation = Quaternion.identity;
+                bosRoot.transform.localScale = Vector3.one;
+            }
+
+            if (karakterRig != null)
+            {
+                var oldCol = karakterRig.GetComponent<Collider>();
+                if (oldCol != null) UnityEngine.Object.DestroyImmediate(oldCol);
+                if (!karakterRig.transform.IsChildOf(bosRoot.transform))
+                    karakterRig.transform.SetParent(bosRoot.transform, true);
+            }
+
+            int movedCount = 0;
+            foreach (var t in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (t == null || t == bosRoot.transform) continue;
+                for (int n = 49; n <= 73; n++)
+                {
+                    if (t.name == "Object_" + n)
+                    {
+                        if (!t.IsChildOf(bosRoot.transform))
+                        {
+                            t.SetParent(bosRoot.transform, true);
+                        }
+                        movedCount++;
+                        break;
+                    }
+                }
+            }
+
+            // Hadapkan Bos ke arah posisi awal pemain jika ada
+            var player = UnityEngine.Object.FindAnyObjectByType<PlayerMinerController>();
+            if (player != null)
+            {
+                Vector3 toPlayer = player.transform.position - bosRoot.transform.position;
+                toPlayer.y = 0f;
+                if (toPlayer.sqrMagnitude > 0.001f)
+                    bosRoot.transform.rotation = Quaternion.LookRotation(toPlayer.normalized, Vector3.up);
+            }
+
+            var cap = bosRoot.GetComponent<CapsuleCollider>();
+            if (cap == null) cap = bosRoot.AddComponent<CapsuleCollider>();
+            cap.height = 1.8f;
+            cap.radius = 0.42f;
+            cap.center = new Vector3(0f, 0.9f, 0f);
+
+            var ctrl = bosRoot.GetComponent<BossNpcController>();
+            if (ctrl == null) ctrl = bosRoot.AddComponent<BossNpcController>();
+
+            EditorUtility.SetDirty(bosRoot);
+            EditorUtility.SetDirty(ctrl);
+            EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+            EditorSceneManager.SaveOpenScenes();
+            AssetDatabase.SaveAssets();
+
+            Debug.Log($"[TambangEmasSetup] Bos_Mandor_NPC unified: moved/verified {movedCount} parts (Object_49..Object_73) + Karakter_Bos_Mandor_NPC={(karakterRig != null)} at {bosRoot.transform.position:F2}");
+        }
+
+        private static Material EnsureMedkitMat(string path, Color color, float smoothness, Color? emission)
+        {
+            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(urpLit);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            else if (mat.shader != urpLit)
+            {
+                mat.shader = urpLit;
+            }
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
+            if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0f);
+            if (emission.HasValue)
+            {
+                mat.EnableKeyword("_EMISSION");
+                if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", emission.Value);
+            }
+            else
+            {
+                mat.DisableKeyword("_EMISSION");
+            }
+            EditorUtility.SetDirty(mat);
+            return mat;
         }
 
         private static void SetLayerRecursively(GameObject go, int layer)

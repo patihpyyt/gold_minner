@@ -37,6 +37,7 @@ namespace TambangEmas
         private bool _inRange;
 
         public bool IsPickedUp => _pickedUp;
+        public bool IsPlayerInRange => !_pickedUp && _inRange;
         public Vector3 PickupWorldCenter => _pickedUp && _player != null ? _player.position : _pivotWorldCenter;
 
         private void Start()
@@ -173,6 +174,11 @@ namespace TambangEmas
         private void Update()
         {
             if (_pickedUp || pickaxeVisual == null) return;
+            if (BossNpcController.IsAnyPanelOpen)
+            {
+                _inRange = false;
+                return;
+            }
 
             if (_player == null)
             {
@@ -232,7 +238,7 @@ namespace TambangEmas
 
         private void OnGUI()
         {
-            if (_pickedUp || !_inRange) return;
+            if (_pickedUp || !_inRange || BossNpcController.IsAnyPanelOpen) return;
 
             GUIStyle style = new GUIStyle(GUI.skin.box)
             {

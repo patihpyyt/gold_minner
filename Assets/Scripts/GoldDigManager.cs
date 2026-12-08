@@ -241,6 +241,13 @@ public class GoldDigManager : MonoBehaviour
         }
     }
 
+    public int CarriedGoldCount => _carriedGoldCount;
+    public int DeliveredGoldCount => _deliveredGoldCount;
+    public int TotalValidGold => _totalValidGold;
+    public int ScorePoints => _scorePoints;
+    public bool MissionCompleted => _missionCompleted;
+    public bool AllGoldCollected => _done;
+
     public bool HasPickaxe()
     {
         return pickaxeHolder == null || pickaxeHolder.HasPickaxe;
@@ -509,6 +516,8 @@ public class GoldDigManager : MonoBehaviour
         }
 
         UpdateCreaturesAttackAndChase(preTunnelLayer, floorY, tunnelStartZ);
+
+        if (TambangEmas.BossNpcController.IsAnyPanelOpen) return;
 
         var kb = Keyboard.current;
         if (kb == null) return;
@@ -836,7 +845,8 @@ public class GoldDigManager : MonoBehaviour
     {
         if (_dead) return;
         currentHearts = Mathf.Max(0, currentHearts - amount);
-        Say($"Diserang {attackerName}! Hati berkurang ({currentHearts}/{maxHearts})", 2f);
+        string healTip = currentHearts > 0 && currentHearts <= 2 ? " | Cari Medkit di Kantor Proyek!" : "";
+        Say($"Diserang {attackerName}! Hati berkurang ({currentHearts}/{maxHearts}){healTip}", 2.4f);
 
         if (currentHearts <= 0)
         {
@@ -845,6 +855,19 @@ public class GoldDigManager : MonoBehaviour
             RemoveAllCreatures();
             Say("SEMUA HATI HABIS! Karakter tumbang.", 6f);
         }
+    }
+
+    public bool CanHealHeart()
+    {
+        return !_dead && currentHearts < maxHearts;
+    }
+
+    public bool TryHealHeart(int amount = 1)
+    {
+        if (_dead || amount <= 0 || currentHearts >= maxHearts) return false;
+        currentHearts = Mathf.Min(maxHearts, currentHearts + amount);
+        Say($"Medkit digunakan! Nyawa bertambah +{amount} ({currentHearts}/{maxHearts})", 3f);
+        return true;
     }
 
     // ---------- Ayunan ----------
@@ -1169,12 +1192,15 @@ public class GoldDigManager : MonoBehaviour
         if (goldMat != null) Destroy(goldMat);
     }
 
+    public void ShowMessage(string m, float sec = 3f) => Say(m, sec);
+
     private void Say(string m, float sec) { _msg = m; _msgUntil = Time.time + sec; }
 
     // ---------- Tampilan ----------
     private void OnGUI()
     {
         if (_player == null) return;
+        if (TambangEmas.BossNpcController.IsAnyPanelOpen) return;
 
         // Ikon Hati di Pojok Kiri Atas
         float heartSize = 28f;
