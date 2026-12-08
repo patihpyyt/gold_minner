@@ -45,7 +45,10 @@ public class PickaxeHolder : MonoBehaviour
     public bool HasPickaxe => _equipped;
     public bool IsAttached => _attached;
 
-    private Transform _player, _hand, _upperArm, _lowerArm;
+    private Transform _player, _hand, _shoulder, _upperArm, _lowerArm;
+    private Transform _hips, _spine, _chest, _upperChest, _head;
+    private Transform _offUpperArm, _offLowerArm;
+    private Transform _leftUpperLeg, _leftLowerLeg, _rightUpperLeg, _rightLowerLeg;
     private Transform _indexProximal, _middleProximal, _middleIntermediate, _littleProximal, _thumbProximal;
     private Transform[] _fingers, _thumb;
     private Quaternion[] _fingerRest, _thumbRest;
@@ -60,6 +63,7 @@ public class PickaxeHolder : MonoBehaviour
     private Vector3 _handleDir = Vector3.up;
     private Vector3 _bladeAxis = Vector3.forward;
     private Vector3 _gripLocal = Vector3.zero;
+    private Vector3 _headTipLocal = Vector3.up;
     private bool _shapeOk;
 
     private static readonly HumanBodyBones[] LeftFingerBones =
@@ -124,8 +128,20 @@ public class PickaxeHolder : MonoBehaviour
         }
 
         _hand = anim.GetBoneTransform(useLeftHand ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+        _shoulder = anim.GetBoneTransform(useLeftHand ? HumanBodyBones.LeftShoulder : HumanBodyBones.RightShoulder);
         _upperArm = anim.GetBoneTransform(useLeftHand ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
         _lowerArm = anim.GetBoneTransform(useLeftHand ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
+        _offUpperArm = anim.GetBoneTransform(useLeftHand ? HumanBodyBones.RightUpperArm : HumanBodyBones.LeftUpperArm);
+        _offLowerArm = anim.GetBoneTransform(useLeftHand ? HumanBodyBones.RightLowerArm : HumanBodyBones.LeftLowerArm);
+        _hips = anim.GetBoneTransform(HumanBodyBones.Hips);
+        _spine = anim.GetBoneTransform(HumanBodyBones.Spine);
+        _chest = anim.GetBoneTransform(HumanBodyBones.Chest);
+        _upperChest = anim.GetBoneTransform(HumanBodyBones.UpperChest);
+        _head = anim.GetBoneTransform(HumanBodyBones.Head);
+        _leftUpperLeg = anim.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+        _leftLowerLeg = anim.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+        _rightUpperLeg = anim.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+        _rightLowerLeg = anim.GetBoneTransform(HumanBodyBones.RightLowerLeg);
         _indexProximal = anim.GetBoneTransform(useLeftHand ? HumanBodyBones.LeftIndexProximal : HumanBodyBones.RightIndexProximal);
         _middleProximal = anim.GetBoneTransform(useLeftHand ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal);
         _middleIntermediate = anim.GetBoneTransform(useLeftHand ? HumanBodyBones.LeftMiddleIntermediate : HumanBodyBones.RightMiddleIntermediate);
@@ -213,6 +229,8 @@ public class PickaxeHolder : MonoBehaviour
         float bottom = headAtMax ? a0 : a1;
         _gripLocal = c;
         _gripLocal[ax] = bottom + _handleDir[ax] * gripAlongHandle * len;
+        _headTipLocal = c;
+        _headTipLocal[ax] = bottom + _handleDir[ax] * (len * 0.94f);
 
         int bladeIdx = size[o1] >= size[o2] ? o1 : o2;
         _bladeAxis = Vector3.zero;
@@ -252,23 +270,15 @@ public class PickaxeHolder : MonoBehaviour
             case 0: if (s < -1f) _phase = 1; break;
             case 1: if (s > _prev + 0.01f) _phase = 2; break;
             case 2: if (s > 94f) _phase = 3; break;
-            case 3: if (s < 0.5f) _phase = 0; break;
+            case 3: if (s < 0.5f && _prev >= s) _phase = 0; break;
         }
+        if (_phase != 0 && Mathf.Abs(s) < 0.02f && Mathf.Abs(_prev) < 0.02f)
+            _phase = 0;
         _prev = s;
 
         if (animateArm)
         {
-            Vector2 pose;
-            switch (_phase)
-            {
-                case 1: pose = Vector2.Lerp(holdPose, windupPose, Mathf.Clamp01(s / -70f)); break;
-                case 2: pose = Vector2.Lerp(windupPose, strikePose, Mathf.Clamp01((s + 70f) / 165f)); break;
-                case 3: pose = Vector2.Lerp(strikePose, holdPose, Mathf.Clamp01(1f - s / 95f)); break;
-                default: pose = holdPose; break;
-            }
-            Vector3 axis = _player.right;
-            RotateBone(_upperArm, pose.x * armDirection, axis);
-            RotateBone(_lowerArm, pose.y * armDirection, axis);
+            ApplyFullBodyDigPose(s);
         }
 
         // Hitung frame telapak tangan kiri yang sebenarnya (bukan pergelangan tangan saja)
@@ -344,6 +354,119 @@ public class PickaxeHolder : MonoBehaviour
             }
         }
         return fingerAxis.sqrMagnitude < 0.0001f ? Vector3.right : fingerAxis.normalized;
+    }
+
+    public Vector3 GetPickaxeHeadWorldPosition()
+    {
+        if (pickaxe != null)
+            return pickaxe.TransformPoint(_headTipLocal);
+        if (_player != null)
+            return _player.position + _player.forward * 0.9f + Vector3.up * 0.15f;
+        return Vector3.zero;
+    }
+
+    private void ApplyFullBodyDigPose(float s)
+    {
+        Vector2 armPose = holdPose;
+        float armInward = 0f;
+        float shoulderPitch = 0f;
+        float torsoPitch = 0f;
+        float torsoTwist = 0f;
+        float headPitch = 0f;
+        Vector2 offArmPose = Vector2.zero;
+        float crouch = 0f;
+
+        if (_phase == 1)
+        {
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(s / -75f));
+            armPose = Vector2.Lerp(holdPose, windupPose, t);
+            armInward = Mathf.Lerp(0f, -15f, t);
+            shoulderPitch = Mathf.Lerp(0f, -16f, t);
+            torsoPitch = Mathf.Lerp(0f, -10f, t);
+            torsoTwist = Mathf.Lerp(0f, -18f, t);
+            headPitch = Mathf.Lerp(0f, 12f, t);
+            offArmPose = Vector2.Lerp(Vector2.zero, new Vector2(-24f, -32f), t);
+            crouch = Mathf.Lerp(0f, 0.35f, t);
+        }
+        else if (_phase == 2)
+        {
+            float raw = Mathf.Clamp01((s + 75f) / 177f);
+            float t = Mathf.SmoothStep(0f, 1f, raw);
+            armPose = Vector2.Lerp(windupPose, strikePose, t);
+            armInward = Mathf.Lerp(-15f, 16f, t);
+            shoulderPitch = Mathf.Lerp(-16f, 16f, t);
+            torsoPitch = Mathf.Lerp(-10f, 28f, t);
+            torsoTwist = Mathf.Lerp(-18f, 16f, t);
+            headPitch = Mathf.Lerp(12f, 18f, t);
+            offArmPose = Vector2.Lerp(new Vector2(-24f, -32f), new Vector2(26f, -18f), t);
+            crouch = Mathf.Lerp(0.35f, 1.0f, t);
+        }
+        else if (_phase == 3)
+        {
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(1f - s / 102f));
+            armPose = Vector2.Lerp(strikePose, holdPose, t);
+            armInward = Mathf.Lerp(16f, 0f, t);
+            shoulderPitch = Mathf.Lerp(16f, 0f, t);
+            torsoPitch = Mathf.Lerp(28f, 0f, t);
+            torsoTwist = Mathf.Lerp(16f, 0f, t);
+            headPitch = Mathf.Lerp(18f, 0f, t);
+            offArmPose = Vector2.Lerp(new Vector2(26f, -18f), Vector2.zero, t);
+            crouch = Mathf.Lerp(1.0f, 0f, t);
+        }
+
+        Vector3 rightAx = _player.right;
+        Vector3 upAx = _player.up;
+        Vector3 fwdAx = _player.forward;
+        float handSide = useLeftHand ? 1f : -1f;
+
+        // 1. Tekukan lutut ringan & penurunan pinggul agar tubuh benar-benar mengayun ke tanah
+        if (crouch > 0.01f)
+        {
+            if (_hips != null) _hips.position += Vector3.down * (0.045f * crouch);
+            RotateBone(_leftUpperLeg, -16f * crouch, rightAx);
+            RotateBone(_leftLowerLeg, 28f * crouch, rightAx);
+            RotateBone(_rightUpperLeg, -12f * crouch, rightAx);
+            RotateBone(_rightLowerLeg, 22f * crouch, rightAx);
+        }
+
+        // 2. Putaran & bungkukan tulang punggung + kepala mengikuti target galian
+        if (Mathf.Abs(torsoPitch) > 0.05f || Mathf.Abs(torsoTwist) > 0.05f)
+        {
+            float tw = torsoTwist * handSide;
+            if (_spine != null)
+            {
+                RotateBone(_spine, torsoPitch * 0.40f, rightAx);
+                RotateBone(_spine, tw * 0.45f, upAx);
+            }
+            if (_chest != null)
+            {
+                RotateBone(_chest, torsoPitch * 0.35f, rightAx);
+                RotateBone(_chest, tw * 0.35f, upAx);
+            }
+            if (_upperChest != null)
+            {
+                RotateBone(_upperChest, torsoPitch * 0.25f, rightAx);
+                RotateBone(_upperChest, tw * 0.20f, upAx);
+            }
+        }
+        if (Mathf.Abs(headPitch) > 0.05f)
+            RotateBone(_head, headPitch, rightAx);
+
+        // 3. Lengan penyeimbang (tangan kanan saat menggali pakai tangan kiri)
+        if (Mathf.Abs(offArmPose.x) > 0.05f || Mathf.Abs(offArmPose.y) > 0.05f)
+        {
+            RotateBone(_offUpperArm, offArmPose.x * armDirection, rightAx);
+            RotateBone(_offLowerArm, offArmPose.y * armDirection, rightAx);
+        }
+
+        // 4. Bahu & lengan pengayun beliung (membuka ke samping saat ancang-ancang, menghantam ke tengah depan saat memukul)
+        if (Mathf.Abs(shoulderPitch) > 0.05f)
+            RotateBone(_shoulder, shoulderPitch * armDirection, rightAx);
+
+        RotateBone(_upperArm, armPose.x * armDirection, rightAx);
+        if (Mathf.Abs(armInward) > 0.05f)
+            RotateBone(_upperArm, armInward * handSide, fwdAx);
+        RotateBone(_lowerArm, armPose.y * armDirection, rightAx);
     }
 
     private void RotateBone(Transform b, float angle, Vector3 axis)

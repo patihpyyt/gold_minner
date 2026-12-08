@@ -47,9 +47,12 @@ namespace TambangEmas
         private Transform _pullTarget;
         private float _pullTimer;
         private float _pullDuration = 0.85f;
+        private Transform _digTarget;
+        private float _digTimer;
         private bool _isRidingLift;
 
         public bool IsPullingLever => _pullTimer > 0f;
+        public bool IsMining => _digTimer > 0f;
 
         private static readonly int AnimSpeed = Animator.StringToHash("Speed");
         private static readonly int AnimGrounded = Animator.StringToHash("Grounded");
@@ -85,7 +88,12 @@ namespace TambangEmas
             if (_pullTimer > 0f)
             {
                 _pullTimer = Mathf.Max(0f, _pullTimer - Time.deltaTime);
-                RotateTowardPullTarget();
+                RotateTowardTarget(_pullTarget);
+            }
+            if (_digTimer > 0f)
+            {
+                _digTimer = Mathf.Max(0f, _digTimer - Time.deltaTime);
+                if (_digTarget != null) RotateTowardTarget(_digTarget);
             }
             UpdateGrounded();
             HandleMovementAndJump();
@@ -95,6 +103,13 @@ namespace TambangEmas
         {
             ApplyLeverPullIK();
             UpdateCamera();
+        }
+
+        public void PlayMiningDig(Transform targetSpot = null, float duration = 0.78f)
+        {
+            _digTarget = targetSpot;
+            _digTimer = Mathf.Max(0.45f, duration);
+            _animSpeedBlend = 0f;
         }
 
         public void PlayLeverPull(Transform leverHandleTarget, float duration = 0.85f)
@@ -174,10 +189,10 @@ namespace TambangEmas
             }
         }
 
-        private void RotateTowardPullTarget()
+        private void RotateTowardTarget(Transform target)
         {
-            if (_pullTarget == null) return;
-            Vector3 lookDir = _pullTarget.position - transform.position;
+            if (target == null) return;
+            Vector3 lookDir = target.position - transform.position;
             lookDir.y = 0f;
             if (lookDir.sqrMagnitude > 0.001f)
             {
@@ -305,7 +320,7 @@ namespace TambangEmas
             var kb = Keyboard.current;
             if (kb == null) return;
 
-            if (_pullTimer > 0f)
+            if (_pullTimer > 0f || _digTimer > 0f)
             {
                 _verticalVelocity = Mathf.Clamp(_verticalVelocity + gravity * Time.deltaTime, -30f, 12f);
                 _controller.Move(Vector3.up * (_verticalVelocity * Time.deltaTime));

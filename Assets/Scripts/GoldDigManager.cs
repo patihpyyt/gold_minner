@@ -78,6 +78,7 @@ public class GoldDigManager : MonoBehaviour
     public float creatureSpawnInterval = 2.2f;
 
     private Transform _player, _cam;
+    private TambangEmas.PlayerMinerController _pmc;
     private float _surfaceStartY;
     private Vector3[] _pos, _orig, _scale;
     private bool[] _valid, _revealed, _collected;
@@ -159,6 +160,7 @@ public class GoldDigManager : MonoBehaviour
     {
         var pmc = FindAnyObjectByType<TambangEmas.PlayerMinerController>();
         if (pmc == null) { Debug.LogError("[Gali] PlayerMinerController tidak ditemukan"); enabled = false; return; }
+        _pmc = pmc;
         _player = pmc.transform;
         _cam = Camera.main != null ? Camera.main.transform : null;
         _surfaceStartY = _player.position.y;
@@ -849,18 +851,28 @@ public class GoldDigManager : MonoBehaviour
     private IEnumerator Swing()
     {
         _swinging = true;
-        yield return Tween(0f, -70f * swingSign, 0.30f);
-        yield return Tween(-70f * swingSign, 95f * swingSign, 0.12f);
+        int preTarget = FindDiggableGoldIndex(_player.position, Mathf.Max(digRange, 2.8f));
+        Transform targetTf = (preTarget >= 0 && preTarget < goldItems.Length) ? goldItems[preTarget] : null;
+        if (_pmc != null) _pmc.PlayMiningDig(targetTf, 0.77f);
+
+        // 1. Ancang-ancang menarik beliung ke atas belakang
+        yield return Tween(0f, -75f * swingSign, 0.26f, false);
+        // 2. Ayunan cepat penuh tenaga ke bawah menghantam tanah
+        yield return Tween(-75f * swingSign, 102f * swingSign, 0.11f, true);
         Hit();
-        yield return Tween(95f * swingSign, 0f, 0.35f);
+        // 3. Getaran pantulan singkat saat ujung beliung menancap di batu/emas
+        yield return Tween(102f * swingSign, 88f * swingSign, 0.06f, false);
+        // 4. Kembali tegak dengan halus
+        yield return Tween(88f * swingSign, 0f, 0.34f, false);
         _swinging = false;
     }
 
-    private IEnumerator Tween(float a, float b, float d)
+    private IEnumerator Tween(float a, float b, float d, bool accelerate = false)
     {
-        for (float t = 0f; t < 1f; t += Time.deltaTime / d)
+        for (float t = 0f; t < 1f; t += Time.deltaTime / Mathf.Max(0.01f, d))
         {
-            if (pickaxeHolder != null) pickaxeHolder.swingAngle = Mathf.Lerp(a, b, Mathf.SmoothStep(0f, 1f, t));
+            float eased = accelerate ? (t * t) : Mathf.SmoothStep(0f, 1f, t);
+            if (pickaxeHolder != null) pickaxeHolder.swingAngle = Mathf.Lerp(a, b, eased);
             yield return null;
         }
         if (pickaxeHolder != null) pickaxeHolder.swingAngle = b;
@@ -874,6 +886,11 @@ public class GoldDigManager : MonoBehaviour
         float effectiveRange = Mathf.Max(digRange, 2.8f);
 
         int target = FindDiggableGoldIndex(p, effectiveRange);
+        Vector3 impactPoint = pickaxeHolder != null
+            ? pickaxeHolder.GetPickaxeHeadWorldPosition()
+            : (_player.position + _player.forward * 0.9f);
+        StartCoroutine(SpawnDigImpactParticles(impactPoint, target >= 0));
+
         if (target >= 0)
         {
             _itemHits[target]++;
@@ -1073,6 +1090,83 @@ public class GoldDigManager : MonoBehaviour
         g.position = toPos;
         g.localScale = toScale;
         _riseCoroutines[i] = null;
+    }
+
+    private IEnumerator SpawnDigImpactParticles(Vector3 rawImpact, bool isGoldSpot)
+    {
+        Vector3 origin = rawImpact;
+        if (Physics.Raycast(new Vector3(rawImpact.x, _player.position.y + 1.2f, rawImpact.z), Vector3.down,
+            out RaycastHit hit, 2.5f, ~(1 << 2), QueryTriggerInteraction.Ignore))
+        {
+            origin = hit.point + Vector3.up * 0.04f;
+        }
+        else
+        {
+            origin.y = _player.position.y + 0.04f;
+        }
+
+        Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+        var rockMat = new Material(sh);
+        Color rockCol = new Color(0.36f, 0.25f, 0.16f);
+        rockMat.color = rockCol;
+        if (rockMat.HasProperty("_BaseColor")) rockMat.SetColor("_BaseColor", rockCol);
+        if (rockMat.HasProperty("_Smoothness")) rockMat.SetFloat("_Smoothness", 0.1f);
+
+        Material goldMat = null;
+        if (isGoldSpot)
+        {
+            goldMat = new Material(sh);
+            Color goldCol = new Color(1f, 0.82f, 0.18f);
+            goldMat.color = goldCol;
+            if (goldMat.HasProperty("_BaseColor")) goldMat.SetColor("_BaseColor", goldCol);
+            goldMat.EnableKeyword("_EMISSION");
+            if (goldMat.HasProperty("_EmissionColor")) goldMat.SetColor("_EmissionColor", goldCol * 1.8f);
+        }
+
+        int count = isGoldSpot ? 14 : 9;
+        var parts = new Transform[count];
+        var vels = new Vector3[count];
+        var baseScales = new Vector3[count];
+
+        for (int k = 0; k < count; k++)
+        {
+            bool isSpark = isGoldSpot && (k % 2 == 0);
+            var go = GameObject.CreatePrimitive(isSpark ? PrimitiveType.Sphere : PrimitiveType.Cube);
+            var col = go.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+            go.transform.position = origin + new Vector3(Random.Range(-0.14f, 0.14f), 0.03f, Random.Range(-0.14f, 0.14f));
+            go.transform.rotation = Random.rotation;
+            float sz = isSpark ? Random.Range(0.055f, 0.095f) : Random.Range(0.065f, 0.12f);
+            baseScales[k] = new Vector3(sz, sz, sz);
+            go.transform.localScale = baseScales[k];
+            go.GetComponent<Renderer>().sharedMaterial = isSpark ? goldMat : rockMat;
+
+            float ang = Random.Range(0f, Mathf.PI * 2f);
+            float spd = Random.Range(1.2f, isSpark ? 3.2f : 2.4f);
+            vels[k] = new Vector3(Mathf.Cos(ang) * spd, Random.Range(2.4f, isSpark ? 4.4f : 3.4f), Mathf.Sin(ang) * spd);
+            parts[k] = go.transform;
+        }
+
+        float dur = 0.50f;
+        for (float t = 0f; t < dur; t += Time.deltaTime)
+        {
+            float n = t / dur;
+            for (int k = 0; k < count; k++)
+            {
+                if (parts[k] == null) continue;
+                vels[k].y -= 13.5f * Time.deltaTime;
+                parts[k].position += vels[k] * Time.deltaTime;
+                if (parts[k].position.y < origin.y) parts[k].position = new Vector3(parts[k].position.x, origin.y, parts[k].position.z);
+                parts[k].Rotate(180f * Time.deltaTime, 220f * Time.deltaTime, 0f);
+                parts[k].localScale = baseScales[k] * Mathf.Clamp01(1f - n * n);
+            }
+            yield return null;
+        }
+
+        for (int k = 0; k < count; k++)
+            if (parts[k] != null) Destroy(parts[k].gameObject);
+        Destroy(rockMat);
+        if (goldMat != null) Destroy(goldMat);
     }
 
     private void Say(string m, float sec) { _msg = m; _msgUntil = Time.time + sec; }
