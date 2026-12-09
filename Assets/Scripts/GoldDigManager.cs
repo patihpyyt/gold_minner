@@ -17,12 +17,12 @@ public class GoldDigManager : MonoBehaviour
     [Header("Permintaan Bos (urutan sama dengan emas)")]
     public string[] bossRequests = new string[]
     {
-        "Bos: Emas pertama ada di Lapisan 1. Cari di sekitar sini.",
-        "Bos: Bagus! Masih ada satu lagi di Lapisan 1.",
-        "Bos: Turun ke Lapisan 2. Cari urat emas pertama di sana.",
-        "Bos: Masih di Lapisan 2, cari urat emas yang kedua.",
-        "Bos: Lapisan 3! Cari emas yang ukurannya lebih besar.",
-        "Bos: INI YANG TERBESAR! Gali sampai dapat, ini yang paling saya mau!"
+        "Bos: \"Sebelum emas pertama muncul, jawab dulu!\"",
+        "Bos: \"Bagus! Satu lagi di Lapisan 1.\"",
+        "Bos: \"Turun ke Lapisan 2. Awas, kalajengking!\"",
+        "Bos: \"Masih di Lapisan 2, cari urat emas kedua.\"",
+        "Bos: \"Lapisan 3! Hati-hati, jebakannya lebih licik.\"",
+        "Bos: \"INI YANG TERBESAR! Jawab benar untuk membukanya!\""
     };
 
     [Header("Menggali & Mengambil Emas")]
@@ -100,6 +100,77 @@ public class GoldDigManager : MonoBehaviour
     private TambangEmas.PickaxePickup _pickaxePickup;
     private Vector3 _workshopExchangePoint;
     private GameObject _workshopMarker;
+
+    // State Panel Soal Pilihan Ganda saat mengambil emas
+    private struct GoldQuizQuestion
+    {
+        public string bossPrompt;
+        public string questionText;
+        public string[] options;
+        public int correctIndex;
+        public string explanation;
+    }
+
+    private static readonly GoldQuizQuestion[] QuizQuestions = new GoldQuizQuestion[]
+    {
+        new GoldQuizQuestion
+        {
+            bossPrompt = "Bos: \"Sebelum emas pertama muncul, jawab dulu!\"",
+            questionText = "The miner takes a pickaxe from the hut, and the foreman ___ too.",
+            options = new[] { "A. do", "B. does", "C. did", "D. is" },
+            correctIndex = 1,
+            explanation = "Kunci: B. Kalimat pertama present tense dan subjek \"the foreman\" (he/she/it), jadi auxiliary-nya does."
+        },
+        new GoldQuizQuestion
+        {
+            bossPrompt = "Bos: \"Bagus! Satu lagi di Lapisan 1.\"",
+            questionText = "I don't like snakes, and my partner ___ either.",
+            options = new[] { "A. doesn't", "B. don't", "C. didn't", "D. isn't" },
+            correctIndex = 0,
+            explanation = "Kunci: A. Kalimat pertama negatif, jadi pakai either. Subjek \"my partner\" memakai doesn't."
+        },
+        new GoldQuizQuestion
+        {
+            bossPrompt = "Bos: \"Turun ke Lapisan 2. Awas, kalajengking!\"",
+            questionText = "The scorpion can sting, and the snake ___ too.",
+            options = new[] { "A. does", "B. can", "C. is", "D. did" },
+            correctIndex = 1,
+            explanation = "Kunci: B. Modal cukup diulang (can), bukan diganti do/does."
+        },
+        new GoldQuizQuestion
+        {
+            bossPrompt = "Bos: \"Masih di Lapisan 2, cari urat emas kedua.\"",
+            questionText = "\"I can't see any gold here.\"  ->  \"Neither ___ I.\"",
+            options = new[] { "A. do", "B. can", "C. am", "D. did" },
+            correctIndex = 1,
+            explanation = "Kunci: B. Pola Neither + auxiliary + subject, dan auxiliary mengikuti modal di kalimat pertama (can't -> can)."
+        },
+        new GoldQuizQuestion
+        {
+            bossPrompt = "Bos: \"Lapisan 3! Hati-hati, jebakannya lebih licik.\"",
+            questionText = "The foreman had lunch in the office, and the miners ___ too.",
+            options = new[] { "A. had", "B. did", "C. do", "D. have" },
+            correctIndex = 1,
+            explanation = "Kunci: B. \"had lunch\" berarti makan siang, jadi had adalah main verb (bukan auxiliary), maka diganti did."
+        },
+        new GoldQuizQuestion
+        {
+            bossPrompt = "Bos: \"INI YANG TERBESAR! Jawab benar untuk membukanya!\"",
+            questionText = "Not only the snakes but also the scorpion ___ dangerous in this cave.",
+            options = new[] { "A. are", "B. is", "C. were", "D. be" },
+            correctIndex = 1,
+            explanation = "Kunci: B. Pada not only ... but also, kata kerja mengikuti subjek terdekat, yaitu \"the scorpion\" (singular), jadi is."
+        }
+    };
+
+    public static bool IsQuizPanelOpen { get; private set; }
+    private bool _quizOpen;
+    private int _quizGoldIndex = -1;
+    private int _quizSelectedIndex = -1;
+    private bool _quizAnsweredCorrect;
+    private bool _quizAnsweredWrong;
+    private float _quizInputCooldownUntil;
+    private Texture2D _quizBackdropTex, _quizPanelTex, _quizHeaderTex, _quizCardTex;
 
     private Transform[] _resolvedSpots = new Transform[3];
     private Vector3[] _pitCenters = new Vector3[3];
@@ -247,6 +318,7 @@ public class GoldDigManager : MonoBehaviour
     public int ScorePoints => _scorePoints;
     public bool MissionCompleted => _missionCompleted;
     public bool AllGoldCollected => _done;
+    public string CurrentBossRequest => (_current >= 0 && _current < bossRequests.Length) ? bossRequests[_current] : "";
 
     public bool HasPickaxe()
     {
@@ -317,9 +389,15 @@ public class GoldDigManager : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (_quizOpen) CloseQuizPanel();
+        IsQuizPanelOpen = false;
         if (_arrow != null) Destroy(_arrow);
         if (_heartFullTex != null) Destroy(_heartFullTex);
         if (_heartEmptyTex != null) Destroy(_heartEmptyTex);
+        if (_quizBackdropTex != null) Destroy(_quizBackdropTex);
+        if (_quizPanelTex != null) Destroy(_quizPanelTex);
+        if (_quizHeaderTex != null) Destroy(_quizHeaderTex);
+        if (_quizCardTex != null) Destroy(_quizCardTex);
     }
 
     private void SetGoldVisible(int index, bool visible)
@@ -517,17 +595,23 @@ public class GoldDigManager : MonoBehaviour
 
         UpdateCreaturesAttackAndChase(preTunnelLayer, floorY, tunnelStartZ);
 
-        if (TambangEmas.BossNpcController.IsAnyPanelOpen || TambangEmas.LiftElevatorSystem.IsAnyPanelOpen) return;
+        if (_quizOpen)
+        {
+            HandleQuizKeyboardInput();
+            return;
+        }
+
+        if (TambangEmas.BossNpcController.IsAnyPanelOpen || TambangEmas.LiftElevatorSystem.IsAnyPanelOpen || TambangEmas.EllipticalBookController.IsAnyPanelOpen) return;
 
         var kb = Keyboard.current;
-        if (kb == null) return;
+        if (kb == null || Time.unscaledTime < _quizInputCooldownUntil) return;
 
         if (kb.eKey.wasPressedThisFrame)
         {
             int collectIdx = FindCollectibleGoldIndex(_player.position, collectRange);
             if (collectIdx >= 0)
             {
-                CollectGold(collectIdx);
+                OpenQuizForGold(collectIdx);
                 return;
             }
 
@@ -986,11 +1070,93 @@ public class GoldDigManager : MonoBehaviour
         _hits = 0;
         if (i == goldItems.Length - 1)
         {
-            Say("EMAS TERBESAR MUNCUL! Dekati dan tekan [E] untuk mengambilnya!", 4f);
+            Say("EMAS TERBESAR MUNCUL! Dekati dan tekan [E] untuk menjawab soal & mengambilnya!", 4f);
         }
         else
         {
-            Say("EMAS MUNCUL! Dekati dan tekan [E] untuk mengambil emas!", 3.5f);
+            Say("EMAS MUNCUL! Dekati dan tekan [E] untuk menjawab soal & mengambil emas!", 3.5f);
+        }
+    }
+
+    private void OpenQuizForGold(int goldIndex)
+    {
+        if (goldIndex < 0 || goldIndex >= goldItems.Length || !_valid[goldIndex] || !_revealed[goldIndex] || _collected[goldIndex])
+            return;
+
+        _quizGoldIndex = goldIndex;
+        _quizSelectedIndex = -1;
+        _quizAnsweredCorrect = false;
+        _quizAnsweredWrong = false;
+        _quizOpen = true;
+        IsQuizPanelOpen = true;
+        _quizInputCooldownUntil = Time.unscaledTime + 0.20f;
+
+        if (_pmc != null) _pmc.SetInputBlocked(true);
+    }
+
+    private void CloseQuizPanel()
+    {
+        _quizOpen = false;
+        IsQuizPanelOpen = false;
+        _quizInputCooldownUntil = Time.unscaledTime + 0.20f;
+        if (_pmc != null) _pmc.SetInputBlocked(false);
+    }
+
+    private void HandleQuizKeyboardInput()
+    {
+        if (Time.unscaledTime < _quizInputCooldownUntil) return;
+        var kb = Keyboard.current;
+        if (kb == null) return;
+
+        if (_quizAnsweredCorrect)
+        {
+            if (kb.eKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)
+            {
+                ConfirmQuizAndCollectGold();
+            }
+            return;
+        }
+
+        if (kb.escapeKey.wasPressedThisFrame)
+        {
+            CloseQuizPanel();
+            Say("Soal ditutup sementara. Tekan [E] di dekat emas untuk menjawab lagi.", 2.5f);
+            return;
+        }
+
+        if (kb.aKey.wasPressedThisFrame || kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame) SubmitQuizAnswer(0);
+        else if (kb.bKey.wasPressedThisFrame || kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame) SubmitQuizAnswer(1);
+        else if (kb.cKey.wasPressedThisFrame || kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame) SubmitQuizAnswer(2);
+        else if (kb.dKey.wasPressedThisFrame || kb.digit4Key.wasPressedThisFrame || kb.numpad4Key.wasPressedThisFrame) SubmitQuizAnswer(3);
+    }
+
+    private void SubmitQuizAnswer(int optionIndex)
+    {
+        if (!_quizOpen || _quizAnsweredCorrect) return;
+        int qIdx = Mathf.Clamp(_quizGoldIndex, 0, QuizQuestions.Length - 1);
+        GoldQuizQuestion q = QuizQuestions[qIdx];
+
+        _quizSelectedIndex = optionIndex;
+        if (optionIndex == q.correctIndex)
+        {
+            _quizAnsweredCorrect = true;
+            _quizAnsweredWrong = false;
+            _quizInputCooldownUntil = Time.unscaledTime + 0.15f;
+        }
+        else
+        {
+            _quizAnsweredCorrect = false;
+            _quizAnsweredWrong = true;
+        }
+    }
+
+    private void ConfirmQuizAndCollectGold()
+    {
+        int idx = _quizGoldIndex;
+        CloseQuizPanel();
+        if (idx >= 0)
+        {
+            CollectGold(idx);
         }
     }
 
@@ -1200,7 +1366,12 @@ public class GoldDigManager : MonoBehaviour
     private void OnGUI()
     {
         if (_player == null) return;
-        if (TambangEmas.BossNpcController.IsAnyPanelOpen || TambangEmas.LiftElevatorSystem.IsAnyPanelOpen) return;
+        if (_quizOpen)
+        {
+            DrawQuizPanel();
+            return;
+        }
+        if (TambangEmas.BossNpcController.IsAnyPanelOpen || TambangEmas.LiftElevatorSystem.IsAnyPanelOpen || TambangEmas.EllipticalBookController.IsAnyPanelOpen) return;
 
         // Ikon Hati di Pojok Kiri Atas
         float heartSize = 28f;
@@ -1329,7 +1500,7 @@ public class GoldDigManager : MonoBehaviour
         if (nearGoldIdx >= 0)
         {
             int pts = (nearGoldIdx == goldItems.Length - 1) ? pointsPerBigGold : pointsPerNormalGold;
-            DrawActionPrompt($"[E] Ambil Emas (+{pts} Poin)");
+            DrawActionPrompt($"[E] Jawab Soal & Ambil Emas (+{pts} Poin)");
         }
         else if (IsPlayerNearWorkshop())
         {
@@ -1372,6 +1543,145 @@ public class GoldDigManager : MonoBehaviour
         };
         style.normal.textColor = new Color(1f, 0.95f, 0.72f);
         GUI.Box(new Rect(Screen.width * 0.5f - 230f, Screen.height - 140f, 460f, 40f), text, style);
+    }
+
+    private void EnsureQuizTextures()
+    {
+        if (_quizBackdropTex == null) _quizBackdropTex = MakeSolidTex(new Color(0.02f, 0.03f, 0.06f, 0.78f));
+        if (_quizPanelTex == null) _quizPanelTex = MakeSolidTex(new Color(0.10f, 0.13f, 0.18f, 0.97f));
+        if (_quizHeaderTex == null) _quizHeaderTex = MakeSolidTex(new Color(0.24f, 0.17f, 0.05f, 0.99f));
+        if (_quizCardTex == null) _quizCardTex = MakeSolidTex(new Color(0.15f, 0.19f, 0.26f, 0.96f));
+    }
+
+    private static Texture2D MakeSolidTex(Color c)
+    {
+        var t = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+        t.SetPixel(0, 0, c);
+        t.Apply();
+        return t;
+    }
+
+    private void DrawQuizPanel()
+    {
+        EnsureQuizTextures();
+        GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), _quizBackdropTex);
+
+        int qIdx = Mathf.Clamp(_quizGoldIndex, 0, QuizQuestions.Length - 1);
+        GoldQuizQuestion q = QuizQuestions[qIdx];
+        int layer = qIdx / 2 + 1;
+        int pts = (qIdx == goldItems.Length - 1) ? pointsPerBigGold : pointsPerNormalGold;
+
+        float panelW = Mathf.Min(760f, Screen.width - 48f);
+        float panelH = Mathf.Min(540f, Screen.height - 48f);
+        float px = (Screen.width - panelW) * 0.5f;
+        float py = (Screen.height - panelH) * 0.5f;
+
+        GUI.DrawTexture(new Rect(px, py, panelW, panelH), _quizPanelTex);
+        GUI.DrawTexture(new Rect(px, py, panelW, 54f), _quizHeaderTex);
+
+        var titleStyle = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+        titleStyle.normal.textColor = new Color(1f, 0.87f, 0.28f);
+        string bigTag = (qIdx == goldItems.Length - 1) ? " (EMAS TERBESAR)" : "";
+        GUI.Label(new Rect(px + 14f, py + 7f, panelW - 28f, 40f),
+            $"SOAL ELLIPTICAL SENTENCE — EMAS {qIdx + 1}{bigTag}  |  Lapisan {layer}", titleStyle);
+
+        // Kotak dialog Bos & Soal
+        float qBoxY = py + 66f;
+        float qBoxH = 114f;
+        GUI.DrawTexture(new Rect(px + 20f, qBoxY, panelW - 40f, qBoxH), _quizCardTex);
+
+        var bossStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold, wordWrap = true };
+        bossStyle.normal.textColor = new Color(1f, 0.84f, 0.30f);
+        GUI.Label(new Rect(px + 34f, qBoxY + 8f, panelW - 68f, 28f), q.bossPrompt, bossStyle);
+
+        var questionStyle = new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold, wordWrap = true };
+        questionStyle.normal.textColor = Color.white;
+        GUI.Label(new Rect(px + 34f, qBoxY + 38f, panelW - 68f, 68f), q.questionText, questionStyle);
+
+        // 4 Pilihan Ganda (A, B, C, D)
+        var optBtnStyle = new GUIStyle(GUI.skin.button) { fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
+        optBtnStyle.padding = new RectOffset(18, 18, 6, 6);
+        optBtnStyle.normal.background = Texture2D.whiteTexture;
+        optBtnStyle.hover.background = Texture2D.whiteTexture;
+
+        Color prevBg = GUI.backgroundColor;
+        float optStartY = qBoxY + qBoxH + 12f;
+        for (int i = 0; i < q.options.Length; i++)
+        {
+            float rowY = optStartY + i * 52f;
+            bool isSelected = (i == _quizSelectedIndex);
+
+            if (_quizAnsweredCorrect && i == q.correctIndex)
+                GUI.backgroundColor = new Color(0.20f, 0.56f, 0.28f, 1f);
+            else if (_quizAnsweredWrong && isSelected)
+                GUI.backgroundColor = new Color(0.58f, 0.20f, 0.20f, 1f);
+            else
+                GUI.backgroundColor = new Color(0.20f, 0.26f, 0.36f, 1f);
+
+            optBtnStyle.normal.textColor = Color.white;
+            optBtnStyle.hover.textColor = new Color(1f, 0.90f, 0.35f);
+
+            if (GUI.Button(new Rect(px + 24f, rowY, panelW - 48f, 44f), q.options[i], optBtnStyle))
+            {
+                SubmitQuizAnswer(i);
+            }
+        }
+
+        // Kotak Feedback Jawaban (Benar / Salah)
+        float fbY = optStartY + q.options.Length * 52f + 6f;
+        float fbH = 84f;
+        GUI.DrawTexture(new Rect(px + 20f, fbY, panelW - 40f, fbH), _quizCardTex);
+
+        var fbStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold, wordWrap = true };
+        if (_quizAnsweredCorrect)
+        {
+            fbStyle.normal.textColor = new Color(0.52f, 1f, 0.62f);
+            GUI.Label(new Rect(px + 34f, fbY + 8f, panelW - 68f, fbH - 14f),
+                $"JAWABAN BENAR! (+{pts} poin siap ditukar di bengkel)\n{q.explanation}", fbStyle);
+        }
+        else if (_quizAnsweredWrong)
+        {
+            fbStyle.normal.textColor = new Color(1f, 0.45f, 0.45f);
+            GUI.Label(new Rect(px + 34f, fbY + 8f, panelW - 68f, fbH - 14f),
+                "JAWABAN SALAH! Emas gagal diambil.\nJawab dengan benar agar emas ini bisa diambil!", fbStyle);
+        }
+        else
+        {
+            fbStyle.normal.textColor = new Color(0.76f, 0.90f, 1f);
+            string bookTip = TambangEmas.EllipticalBookController.HasPlayerReadMaterial
+                ? "Pilih jawaban A, B, C, atau D (klik atau tekan huruf A–D di keyboard)."
+                : "Pilih A, B, C, atau D. (Tips: Kamu bisa baca materi di Buku pada Peti Logistik 2 di permukaan!)";
+            GUI.Label(new Rect(px + 34f, fbY + 12f, panelW - 68f, fbH - 20f), bookTip, fbStyle);
+        }
+
+        // Footer tombol aksi
+        float footerY = py + panelH - 52f;
+        var actBtnStyle = new GUIStyle(GUI.skin.button) { fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+        actBtnStyle.normal.background = Texture2D.whiteTexture;
+        actBtnStyle.hover.background = Texture2D.whiteTexture;
+
+        if (_quizAnsweredCorrect)
+        {
+            GUI.backgroundColor = new Color(0.24f, 0.72f, 0.34f, 1f);
+            actBtnStyle.normal.textColor = Color.white;
+            actBtnStyle.hover.textColor = new Color(1f, 0.95f, 0.55f);
+            if (GUI.Button(new Rect(px + (panelW - 280f) * 0.5f, footerY, 280f, 40f), "Ambil Emas Sekarang! [E]", actBtnStyle))
+            {
+                ConfirmQuizAndCollectGold();
+            }
+        }
+        else
+        {
+            GUI.backgroundColor = new Color(0.42f, 0.22f, 0.22f, 1f);
+            actBtnStyle.normal.textColor = Color.white;
+            actBtnStyle.hover.textColor = new Color(1f, 0.92f, 0.55f);
+            if (GUI.Button(new Rect(px + (panelW - 240f) * 0.5f, footerY, 240f, 40f), "Tutup Sementara [Esc]", actBtnStyle))
+            {
+                CloseQuizPanel();
+                Say("Emas belum diambil. Jawab benar untuk mengambilnya!", 2.5f);
+            }
+        }
+        GUI.backgroundColor = prevBg;
     }
 
     // ---------- Pembantu ----------

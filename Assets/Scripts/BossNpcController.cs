@@ -31,6 +31,7 @@ namespace TambangEmas
         private PlayerMinerController _player;
         private GoldDigManager _goldManager;
         private PickaxePickup _pickaxePickup;
+        private EllipticalBookController _bookController;
         private Camera _cam;
 
         private bool _inRange;
@@ -211,14 +212,17 @@ namespace TambangEmas
             }
             if (_goldManager == null) _goldManager = FindAnyObjectByType<GoldDigManager>();
             if (_pickaxePickup == null) _pickaxePickup = FindAnyObjectByType<PickaxePickup>();
+            if (_bookController == null) _bookController = FindAnyObjectByType<EllipticalBookController>();
             if (_cam == null) _cam = Camera.main;
 
             Vector3 p = _player.transform.position;
             float horiz = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(transform.position.x, transform.position.z));
             float vert = Mathf.Abs(p.y - transform.position.y);
 
-            bool pickaxeTakingPriority = _pickaxePickup != null && _pickaxePickup.IsPlayerInRange;
-            _inRange = !pickaxeTakingPriority && horiz <= interactRadius && vert <= maxHeightDiff;
+            bool otherTakingPriority = (_pickaxePickup != null && _pickaxePickup.IsPlayerInRange)
+                                    || (_bookController != null && _bookController.IsPlayerInRange);
+            bool otherPanelOpen = LiftElevatorSystem.IsAnyPanelOpen || EllipticalBookController.IsAnyPanelOpen || GoldDigManager.IsQuizPanelOpen;
+            _inRange = !otherPanelOpen && !otherTakingPriority && horiz <= interactRadius && vert <= maxHeightDiff;
             bool playerAware = horiz <= awarenessRadius && vert <= maxHeightDiff;
 
             // Lambaian sapaan ramah saat pemain baru mendekat
@@ -496,7 +500,7 @@ namespace TambangEmas
         private void OnGUI()
         {
             if (_player == null) return;
-            if (LiftElevatorSystem.IsAnyPanelOpen) return;
+            if (LiftElevatorSystem.IsAnyPanelOpen || EllipticalBookController.IsAnyPanelOpen || GoldDigManager.IsQuizPanelOpen) return;
 
             if (_panelOpen)
             {
@@ -552,8 +556,8 @@ namespace TambangEmas
 
             GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), _backdropTex);
 
-            float panelW = Mathf.Min(820f, Screen.width - 48f);
-            float panelH = Mathf.Min(560f, Screen.height - 48f);
+            float panelW = Mathf.Min(840f, Screen.width - 48f);
+            float panelH = Mathf.Min(610f, Screen.height - 44f);
             float px = (Screen.width - panelW) * 0.5f;
             float py = (Screen.height - panelH) * 0.5f;
 
@@ -614,11 +618,12 @@ namespace TambangEmas
             GUI.Label(new Rect(px + 32f, guideY + 8f, panelW - 64f, 26f), "Panduan Lengkap Penambangan:", sectionHeaderStyle);
 
             string instructions =
-                "<b>1. Ambil Alat Gali:</b> Masuk ke <b>Pos Mandor Gubuk</b> (di sebelah Bos), dekati beliung lalu tekan <b>[E]</b>.\n" +
-                "<b>2. Naik & Turun Lift:</b> Dekati tuas merah di samping Lift, tekan <b>[E]</b> untuk membuka pintu dan masuk kabin (Permukaan ↔ Lapisan 1, 2, 3).\n" +
-                "<b>3. Gali & Ambil Emas:</b> Ikuti petunjuk jarak dan panah kompas di kanan atas. Tekan <b>[F]</b> untuk menggali sampai emas muncul, lalu tekan <b>[E]</b> untuk mengambil emas.\n" +
-                "<b>4. Tukar Emas & Selesaikan Misi:</b> Bawa emas ke <b>Tempat Kerja Bengkel Tambang</b> (area kiri lapangan), tekan <b>[E]</b> untuk menukarkan menjadi poin (+100 emas biasa, +300 emas terbesar L3).\n" +
-                "<b>5. Waspada Bahaya & Medkit:</b> Hati-hati terhadap <b>jurang dalam</b> dan <b>hewan bawah tanah</b>. Jika nyawa berkurang, masuk ke <b>Bangunan Kantor Proyek</b> dan tekan <b>[E]</b> pada Medkit (+1 nyawa, tersedia 5 medkit).";
+                "<b>1. Baca Materi Elliptical Sentence:</b> Dekati buku di atas <b>Peti Logistik 2</b> (samping gubuk), tekan <b>[E]</b> untuk mempelajari materi sebelum menjawab soal.\n" +
+                "<b>2. Ambil Alat Gali:</b> Masuk ke <b>Pos Mandor Gubuk</b> (di sebelah Bos), dekati beliung lalu tekan <b>[E]</b>.\n" +
+                "<b>3. Naik & Turun Lift:</b> Tekan <b>[E]</b> di tuas merah Lift, masuk ke kabin lalu pilih lantai tujuan (Permukaan, Lapisan 1, 2, atau 3).\n" +
+                "<b>4. Gali & Jawab Soal untuk Ambil Emas:</b> Tekan <b>[F]</b> untuk menggali emas hingga muncul. Tekan <b>[E]</b> di dekat emas dan <b>jawab soal pilihan ganda dengan benar</b> agar emas bisa diambil.\n" +
+                "<b>5. Tukar Emas & Selesaikan Misi:</b> Bawa emas ke <b>Tempat Kerja Bengkel Tambang</b> (area kiri lapangan), tekan <b>[E]</b> untuk menukarkan menjadi poin (+100 emas biasa, +300 emas terbesar L3).\n" +
+                "<b>6. Waspada Bahaya & Medkit:</b> Hindari <b>jurang dalam</b> dan <b>hewan bawah tanah</b>. Jika nyawa berkurang, masuk ke <b>Bangunan Kantor Proyek</b> dan tekan <b>[E]</b> pada Medkit (+1 nyawa, tersedia 5 medkit).";
 
             GUI.Label(new Rect(px + 32f, guideY + 34f, panelW - 64f, guideH - 42f), instructions, guideBodyStyle);
 
@@ -663,18 +668,25 @@ namespace TambangEmas
         private string GetCurrentBossSpeech()
         {
             if (_goldManager == null)
-                return "Selamat datang di tambang! Ambil beliung di Pos Mandor Gubuk, lalu turun ke tambang untuk mencari 6 emas.";
+                return "Selamat datang di tambang! Baca buku materi di Peti Logistik 2, ambil beliung di Pos Mandor Gubuk, lalu jawab soal untuk mengambil 6 emas.";
 
             if (_goldManager.MissionCompleted)
                 return $"Kerja luar biasa! Semua {_goldManager.TotalValidGold} emas sudah ditukarkan. Total Poinmu: {_goldManager.ScorePoints}. Misi selesai!";
 
+            if (!EllipticalBookController.HasPlayerReadMaterial)
+                return "Sebelum menambang, bacalah dulu Buku Materi Elliptical Sentence di atas Peti Logistik 2 [E], lalu ambil Beliung di Pos Mandor Gubuk [E]!";
+
             if (!_goldManager.HasPickaxe())
-                return "Selamat datang, penambang! Langkah pertama: masuk ke Pos Mandor Gubuk di sebelahku dan tekan [E] untuk mengambil Alat Gali (Beliung).";
+                return "Bagus sudah baca materinya! Sekarang masuk ke Pos Mandor Gubuk di sebelahku dan tekan [E] untuk mengambil Alat Gali (Beliung).";
 
             if (_goldManager.AllGoldCollected)
                 return $"Hebat! Semua {_goldManager.TotalValidGold} emas sudah kamu kumpulkan ({_goldManager.CarriedGoldCount} di tas). Segera tukarkan di Tempat Kerja Bengkel Tambang!";
 
-            return $"Beliung sudah siap! Turun ke Lapisan 1–3, gali dan ambil emas ({_goldManager.DeliveredGoldCount}/{_goldManager.TotalValidGold} ditukar, {_goldManager.CarriedGoldCount} di tas), lalu tukar di Bengkel Tambang.";
+            string req = _goldManager.CurrentBossRequest;
+            if (!string.IsNullOrEmpty(req))
+                return $"{req}  (Ditukar: {_goldManager.DeliveredGoldCount}/{_goldManager.TotalValidGold} | Tas: {_goldManager.CarriedGoldCount})";
+
+            return $"Beliung sudah siap! Turun ke Lapisan 1–3, gali emas, jawab soal dengan benar untuk mengambilnya ({_goldManager.DeliveredGoldCount}/{_goldManager.TotalValidGold} ditukar).";
         }
     }
 }

@@ -28,6 +28,7 @@ namespace TambangEmas
 
         private Transform _player;
         private GoldDigManager _goldManager;
+        private EllipticalBookController _bookController;
         private GameObject _pedestalObj;
         private Light _beaconLight;
         private Vector3 _pivotWorldCenter;
@@ -57,6 +58,7 @@ namespace TambangEmas
             var pmc = FindAnyObjectByType<PlayerMinerController>();
             if (pmc != null) _player = pmc.transform;
             _goldManager = FindAnyObjectByType<GoldDigManager>();
+            _bookController = FindAnyObjectByType<EllipticalBookController>();
 
             if (pickaxeHolder != null && pickaxeHolder.HasPickaxe)
             {
@@ -174,7 +176,7 @@ namespace TambangEmas
         private void Update()
         {
             if (_pickedUp || pickaxeVisual == null) return;
-            if (BossNpcController.IsAnyPanelOpen || LiftElevatorSystem.IsAnyPanelOpen)
+            if (BossNpcController.IsAnyPanelOpen || LiftElevatorSystem.IsAnyPanelOpen || EllipticalBookController.IsAnyPanelOpen || GoldDigManager.IsQuizPanelOpen)
             {
                 _inRange = false;
                 return;
@@ -186,6 +188,7 @@ namespace TambangEmas
                 if (pmc != null) _player = pmc.transform;
                 if (_player == null) return;
             }
+            if (_bookController == null) _bookController = FindAnyObjectByType<EllipticalBookController>();
 
             // Animasi berputar dan mengambang pelan di sekitar pusat visual mesh beliung
             _bobTimer += Time.deltaTime * bobSpeed;
@@ -201,7 +204,18 @@ namespace TambangEmas
             Vector3 p = _player.position;
             float horiz = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(_pivotWorldCenter.x, _pivotWorldCenter.z));
             float vert = Mathf.Abs(p.y - _pivotWorldCenter.y);
-            _inRange = horiz <= pickupRadius && vert <= maxHeightDiff;
+            bool inRadius = horiz <= pickupRadius && vert <= maxHeightDiff;
+
+            bool closerToBook = false;
+            if (inRadius && _bookController != null && _bookController.isActiveAndEnabled)
+            {
+                Vector3 bp = _bookController.BookWorldCenter;
+                float bookHoriz = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(bp.x, bp.z));
+                if (bookHoriz <= _bookController.interactRadius && bookHoriz < horiz)
+                    closerToBook = true;
+            }
+
+            _inRange = inRadius && !closerToBook;
 
             if (_inRange)
             {
@@ -238,7 +252,7 @@ namespace TambangEmas
 
         private void OnGUI()
         {
-            if (_pickedUp || !_inRange || BossNpcController.IsAnyPanelOpen || LiftElevatorSystem.IsAnyPanelOpen) return;
+            if (_pickedUp || !_inRange || BossNpcController.IsAnyPanelOpen || LiftElevatorSystem.IsAnyPanelOpen || EllipticalBookController.IsAnyPanelOpen || GoldDigManager.IsQuizPanelOpen) return;
 
             GUIStyle style = new GUIStyle(GUI.skin.box)
             {

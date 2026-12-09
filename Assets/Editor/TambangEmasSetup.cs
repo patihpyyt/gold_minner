@@ -82,6 +82,7 @@ namespace TambangEmas.Editor
             SetupPickaxeAndWorkshop();
             SetupOfficeMedkits();
             SetupBossNpc();
+            SetupEllipticalBook();
 
             EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
             EditorSceneManager.SaveOpenScenes();
@@ -821,6 +822,58 @@ namespace TambangEmas.Editor
             AssetDatabase.SaveAssets();
 
             Debug.Log($"[TambangEmasSetup] Bos_Mandor_NPC unified: moved/verified {movedCount} parts (Object_49..Object_73) + Karakter_Bos_Mandor_NPC={(karakterRig != null)} at {bosRoot.transform.position:F2}");
+        }
+
+        [MenuItem("Tools/Tambang Emas/Setup Buku Materi Elliptical (Peti_Logistik_2)")]
+        public static void SetupEllipticalBook()
+        {
+            Scene activeScene = SceneManager.GetActiveScene();
+            if (activeScene.path != TargetScenePath && File.Exists(TargetScenePath))
+            {
+                activeScene = EditorSceneManager.OpenScene(TargetScenePath, OpenSceneMode.Single);
+            }
+
+            GameObject oldBook = GameObject.Find("Buku_Materi_Elliptical");
+            if (oldBook != null) UnityEngine.Object.DestroyImmediate(oldBook);
+
+            GameObject crate = GameObject.Find("Peti_Logistik_2");
+            GameObject bookRoot = new GameObject("Buku_Materi_Elliptical");
+            var ctrl = bookRoot.AddComponent<EllipticalBookController>();
+            ctrl.targetCrate = crate != null ? crate.transform : null;
+
+            string matFolder = "Assets/Materials/TambangEmas";
+            EnsureAssetFolder(matFolder);
+            Material coverMat = EnsureMedkitMat($"{matFolder}/Mat_Book_Cover.mat", new Color(0.12f, 0.24f, 0.48f, 1f), 0.35f, null);
+            Material pageMat = EnsureMedkitMat($"{matFolder}/Mat_Book_Pages.mat", new Color(0.96f, 0.93f, 0.84f, 1f), 0.15f, null);
+            Material goldMat = EnsureMedkitMat($"{matFolder}/Mat_Book_GoldTrim.mat", new Color(1f, 0.80f, 0.20f, 1f), 0.65f, new Color(1f, 0.80f, 0.20f, 1f) * 0.65f);
+
+            Vector3 topPos = ctrl.ResolveCrateTopPosition();
+            GameObject model = EllipticalBookController.CreateBookVisual("Model_Buku_Elliptical", topPos, bookRoot.transform, coverMat, pageMat, goldMat);
+            ctrl.bookVisual = model.transform;
+
+            EditorUtility.SetDirty(bookRoot);
+            EditorUtility.SetDirty(ctrl);
+
+            var goldMgr = UnityEngine.Object.FindAnyObjectByType<GoldDigManager>();
+            if (goldMgr != null)
+            {
+                goldMgr.bossRequests = new string[]
+                {
+                    "Bos: \"Sebelum emas pertama muncul, jawab dulu!\"",
+                    "Bos: \"Bagus! Satu lagi di Lapisan 1.\"",
+                    "Bos: \"Turun ke Lapisan 2. Awas, kalajengking!\"",
+                    "Bos: \"Masih di Lapisan 2, cari urat emas kedua.\"",
+                    "Bos: \"Lapisan 3! Hati-hati, jebakannya lebih licik.\"",
+                    "Bos: \"INI YANG TERBESAR! Jawab benar untuk membukanya!\""
+                };
+                EditorUtility.SetDirty(goldMgr);
+            }
+
+            EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+            EditorSceneManager.SaveOpenScenes();
+            AssetDatabase.SaveAssets();
+
+            Debug.Log($"[TambangEmasSetup] Buku_Materi_Elliptical placed on Peti_Logistik_2 (found={crate != null}) at {topPos:F3}");
         }
 
         private static Material EnsureMedkitMat(string path, Color color, float smoothness, Color? emission)

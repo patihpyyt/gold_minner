@@ -367,7 +367,7 @@ namespace TambangEmas
 
         private void HandleInputE()
         {
-            if (BossNpcController.IsAnyPanelOpen) return;
+            if (BossNpcController.IsAnyPanelOpen || EllipticalBookController.IsAnyPanelOpen || GoldDigManager.IsQuizPanelOpen) return;
             if (Time.unscaledTime < _panelInputCooldownUntil) return;
 
             var kb = Keyboard.current;
@@ -654,7 +654,7 @@ namespace TambangEmas
 
         private void OnGUI()
         {
-            if (BossNpcController.IsAnyPanelOpen) return;
+            if (BossNpcController.IsAnyPanelOpen || EllipticalBookController.IsAnyPanelOpen || GoldDigManager.IsQuizPanelOpen) return;
 
             if (_floorPanelOpen)
             {

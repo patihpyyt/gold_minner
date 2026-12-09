@@ -162,7 +162,7 @@ namespace TambangEmas
 
             _nearestIndex = bestIdx;
 
-            if (_nearestIndex >= 0)
+            if (_nearestIndex >= 0 && !BossNpcController.IsAnyPanelOpen && !LiftElevatorSystem.IsAnyPanelOpen && !EllipticalBookController.IsAnyPanelOpen && !GoldDigManager.IsQuizPanelOpen)
             {
                 var kb = Keyboard.current;
                 if (kb != null && kb.eKey.wasPressedThisFrame)
@@ -203,6 +203,7 @@ namespace TambangEmas
         private void OnGUI()
         {
             if (_nearestIndex < 0 || _goldDigManager == null) return;
+            if (BossNpcController.IsAnyPanelOpen || LiftElevatorSystem.IsAnyPanelOpen || EllipticalBookController.IsAnyPanelOpen || GoldDigManager.IsQuizPanelOpen) return;
 
             int remaining = GetRemainingCount();
             string msg = _goldDigManager.CanHealHeart()
