@@ -175,6 +175,7 @@ namespace TambangEmas
 
         private void Update()
         {
+            if (TambangEmasMenuManager.IsMenuOpen) return;
             if (_pickedUp || pickaxeVisual == null) return;
             if (BossNpcController.IsAnyPanelOpen || LiftElevatorSystem.IsAnyPanelOpen || EllipticalBookController.IsAnyPanelOpen || GoldDigManager.IsQuizPanelOpen)
             {
@@ -248,10 +249,18 @@ namespace TambangEmas
                 _goldManager = FindAnyObjectByType<GoldDigManager>();
             if (_goldManager != null)
                 _goldManager.NotifyPickaxeCollected();
+
+            TambangEmasMenuManager.Instance?.SaveCurrentProgress();
+        }
+
+        public void ForceCollectFromSave()
+        {
+            if (!_pickedUp) CollectPickaxe();
         }
 
         private void OnGUI()
         {
+            if (TambangEmasMenuManager.IsMenuOpen) return;
             if (_pickedUp || !_inRange || BossNpcController.IsAnyPanelOpen || LiftElevatorSystem.IsAnyPanelOpen || EllipticalBookController.IsAnyPanelOpen || GoldDigManager.IsQuizPanelOpen) return;
 
             GUIStyle style = new GUIStyle(GUI.skin.box)

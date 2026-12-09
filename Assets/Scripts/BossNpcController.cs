@@ -40,8 +40,8 @@ namespace TambangEmas
 
         // Skeleton bones untuk animasi prosedural Bos_Mandor_NPC
         private Transform _hips, _spine, _spine1, _spine2, _neck, _head;
-        private Transform _leftShoulder, _leftArm, _leftForeArm;
-        private Transform _rightShoulder, _rightArm, _rightForeArm;
+        private Transform _leftShoulder, _leftArm, _leftForeArm, _leftHand;
+        private Transform _rightShoulder, _rightArm, _rightForeArm, _rightHand;
         private Transform _leftUpLeg, _leftLeg, _rightUpLeg, _rightLeg;
 
         private Transform[] _animBones;
@@ -64,6 +64,7 @@ namespace TambangEmas
         private int _patrolStepIndex;
         private float _headYawCur;
         private float _headPitchCur;
+        private float _talkBlend;
         private int _groundMask;
 
         private Texture2D _backdropTex;
@@ -143,10 +144,12 @@ namespace TambangEmas
             _leftShoulder = FindDeep(transform, "leftshoulder_10");
             _leftArm = FindDeep(transform, "leftarm_13");
             _leftForeArm = FindDeep(transform, "leftforearm_14");
+            _leftHand = FindDeep(transform, "lefthand_15");
 
             _rightShoulder = FindDeep(transform, "rightshoulder_11");
             _rightArm = FindDeep(transform, "rightarm_25");
             _rightForeArm = FindDeep(transform, "rightforearm_26");
+            _rightHand = FindDeep(transform, "righthand_27");
 
             _leftUpLeg = FindDeep(transform, "leftupleg_2");
             _leftLeg = FindDeep(transform, "leftleg_5");
@@ -156,8 +159,8 @@ namespace TambangEmas
             _animBones = new[]
             {
                 _hips, _spine, _spine1, _spine2, _neck, _head,
-                _leftShoulder, _leftArm, _leftForeArm,
-                _rightShoulder, _rightArm, _rightForeArm,
+                _leftShoulder, _leftArm, _leftForeArm, _leftHand,
+                _rightShoulder, _rightArm, _rightForeArm, _rightHand,
                 _leftUpLeg, _leftLeg, _rightUpLeg, _rightLeg
             };
 
@@ -202,6 +205,7 @@ namespace TambangEmas
 
         private void Update()
         {
+            if (TambangEmasMenuManager.IsMenuOpen) return;
             _animTime += Time.deltaTime;
             if (_waveTimer > 0f) _waveTimer = Mathf.Max(0f, _waveTimer - Time.deltaTime);
 
@@ -426,57 +430,74 @@ namespace TambangEmas
             RotateBone(_rightUpLeg, rightLegSwing, rightAx);
             RotateBone(_rightLeg, rightKneeBend, rightAx);
 
-            // 4. Bernapas & postur tubuh bagian atas
-            float talkWeight = _panelOpen ? 1f : 0f;
-            float talkGestureA = Mathf.Sin(t * 4.2f) * talkWeight;
-            float talkGestureB = Mathf.Cos(t * 3.1f) * talkWeight;
+            // 4. Bernapas, anggukan bicara & postur tubuh bagian atas
+            bool shouldTalkPosture = _panelOpen || (_inRange && !_isWalking);
+            _talkBlend = Mathf.MoveTowards(_talkBlend, shouldTalkPosture ? 1f : 0f, Time.deltaTime * 4.2f);
+            float talkWeight = _talkBlend;
+            float talkGestureA = Mathf.Sin(t * 3.8f) * talkWeight;
+            float talkGestureB = Mathf.Cos(t * 2.7f) * talkWeight;
 
-            RotateBone(_spine, breath * 1.4f + talkWeight * 3.5f, rightAx);
-            RotateBone(_spine1, breath * 1.6f + slowSway * 1.5f * (1f - talkWeight), rightAx);
-            RotateBone(_spine2, breath * 1.2f, rightAx);
-            RotateBone(_spine2, slowSway * 2.2f + talkGestureB * 3.5f, upAx);
+            RotateBone(_spine, breath * 1.4f + talkWeight * 4.5f, rightAx);
+            RotateBone(_spine1, breath * 1.5f + slowSway * 1.4f * (1f - talkWeight), rightAx);
+            RotateBone(_spine2, breath * 1.2f + talkGestureB * 1.8f, rightAx);
+            RotateBone(_spine2, slowSway * 2.0f + talkGestureA * 4.5f, upAx);
 
-            float nodOffset = _panelOpen ? Mathf.Sin(t * 3.6f) * 6f : (_waveTimer > 0f ? 5f : 0f);
+            float nodOffset = talkWeight > 0.1f ? Mathf.Sin(t * 3.4f) * 5.5f * talkWeight : (_waveTimer > 0f ? 5f : 0f);
             RotateBone(_neck, _headYawCur * 0.38f, upAx);
             RotateBone(_neck, _headPitchCur * 0.35f + nodOffset * 0.4f, rightAx);
             RotateBone(_head, _headYawCur * 0.62f, upAx);
             RotateBone(_head, _headPitchCur * 0.65f + nodOffset * 0.6f, rightAx);
 
-            // 5. Lengan santai di samping tubuh + ayunan jalan + lambaian sapaan + gestur menjelaskan misi
-            // Turunkan lengan dari A-pose ke postur mandor yang santai
-            float leftArmTuck = 22f + breath * 1.1f;
-            float rightArmTuck = 22f + breath * 1.1f;
+            // 5. Postur lengan alami menggunakan arah ruang karakter (tidak kaku T-pose/A-pose):
+            //    - Idle: lengan turun santai di sisi badan dengan sedikit tekukan siku
+            //    - Berjalan: ayunan lengan berlawanan langkah kaki
+            //    - Bicara/dekat karyawan: tangan kiri bertolak pinggang santai, tangan kanan mengarahkan/menjelaskan
+            Vector3 idleLeftUpper = new Vector3(-0.18f, -0.96f, 0.08f + (-stride * 0.32f));
+            Vector3 idleLeftFore = new Vector3(-0.06f, -0.84f, 0.50f + Mathf.Max(0f, -stride) * 0.28f);
 
-            float leftArmFwd = -4f + (-stride * 18f) + talkWeight * (-18f - talkGestureA * 12f);
-            float leftForeArmBend = -16f - Mathf.Max(0f, stride) * 10f - talkWeight * (36f + talkGestureB * 14f);
+            Vector3 idleRightUpper = new Vector3(0.18f, -0.96f, 0.08f + (stride * 0.32f));
+            Vector3 idleRightFore = new Vector3(0.06f, -0.84f, 0.50f + Mathf.Max(0f, stride) * 0.28f);
 
-            float rightArmFwd = -4f + (stride * 18f) + talkWeight * (-22f + talkGestureA * 15f);
-            float rightForeArmBend = -18f - Mathf.Max(0f, -stride) * 10f - talkWeight * (42f - talkGestureA * 16f);
-            float rightForeArmSideWave = 0f;
+            Vector3 talkLeftUpper = new Vector3(-0.50f, -0.78f, -0.22f);
+            Vector3 talkLeftFore = new Vector3(0.76f, -0.36f, 0.52f);
+
+            Vector3 talkRightUpper = new Vector3(0.24f + talkGestureB * 0.12f, -0.70f + talkGestureA * 0.10f, 0.60f + talkGestureA * 0.12f);
+            Vector3 talkRightFore = new Vector3(-0.20f + talkGestureB * 0.24f, 0.08f + talkGestureA * 0.34f, 0.92f);
+
+            Vector3 finalLeftUpper = Vector3.Slerp(idleLeftUpper, talkLeftUpper, talkWeight);
+            Vector3 finalLeftFore = Vector3.Slerp(idleLeftFore, talkLeftFore, talkWeight);
+            Vector3 finalRightUpper = Vector3.Slerp(idleRightUpper, talkRightUpper, talkWeight);
+            Vector3 finalRightFore = Vector3.Slerp(idleRightFore, talkRightFore, talkWeight);
 
             if (_waveTimer > 0f && !_panelOpen)
             {
                 float norm = 1f - (_waveTimer / 1.65f);
                 float env = norm < 0.2f ? Mathf.SmoothStep(0f, 1f, norm / 0.2f)
                           : (norm > 0.78f ? Mathf.SmoothStep(1f, 0f, (norm - 0.78f) / 0.22f) : 1f);
-                float waveOsc = Mathf.Sin(t * 11f);
-                rightArmTuck = Mathf.Lerp(rightArmTuck, -82f, env); // angkat tangan kanan keluar-atas
-                rightArmFwd = Mathf.Lerp(rightArmFwd, -26f, env);
-                rightForeArmBend = Mathf.Lerp(rightForeArmBend, -58f, env);
-                rightForeArmSideWave = waveOsc * 22f * env;
+                float waveOsc = Mathf.Sin(t * 10.5f);
+                Vector3 waveRightUpper = new Vector3(0.56f, 0.52f, 0.45f);
+                Vector3 waveRightFore = new Vector3(waveOsc * 0.32f, 0.88f, 0.34f);
+                finalRightUpper = Vector3.Slerp(finalRightUpper, waveRightUpper, env);
+                finalRightFore = Vector3.Slerp(finalRightFore, waveRightFore, env);
             }
 
-            RotateBone(_leftShoulder, breath * 0.8f, fwdAx);
-            RotateBone(_leftArm, leftArmTuck, fwdAx);
-            RotateBone(_leftArm, leftArmFwd, rightAx);
-            RotateBone(_leftForeArm, leftForeArmBend, rightAx);
+            RotateBone(_leftShoulder, breath * 0.8f - talkWeight * 4f, fwdAx);
+            RotateBone(_rightShoulder, -breath * 0.8f + talkWeight * 5f, fwdAx);
 
-            RotateBone(_rightShoulder, -breath * 0.8f, fwdAx);
-            RotateBone(_rightArm, -rightArmTuck, fwdAx);
-            RotateBone(_rightArm, rightArmFwd, rightAx);
-            RotateBone(_rightForeArm, rightForeArmBend, rightAx);
-            if (Mathf.Abs(rightForeArmSideWave) > 0.05f)
-                RotateBone(_rightForeArm, rightForeArmSideWave, fwdAx);
+            AimBoneToward(_leftArm, _leftForeArm, transform.TransformDirection(finalLeftUpper));
+            AimBoneToward(_leftForeArm, _leftHand, transform.TransformDirection(finalLeftFore));
+
+            AimBoneToward(_rightArm, _rightForeArm, transform.TransformDirection(finalRightUpper));
+            AimBoneToward(_rightForeArm, _rightHand, transform.TransformDirection(finalRightFore));
+        }
+
+        private static void AimBoneToward(Transform bone, Transform childTip, Vector3 desiredWorldDir, float weight = 1f)
+        {
+            if (bone == null || childTip == null || desiredWorldDir.sqrMagnitude < 0.0001f) return;
+            Vector3 curDir = childTip.position - bone.position;
+            if (curDir.sqrMagnitude < 0.0001f) return;
+            Quaternion delta = Quaternion.FromToRotation(curDir.normalized, desiredWorldDir.normalized);
+            bone.rotation = Quaternion.Slerp(bone.rotation, delta * bone.rotation, Mathf.Clamp01(weight));
         }
 
         private static void RotateBone(Transform bone, float angleDeg, Vector3 worldAxis)
@@ -499,6 +520,7 @@ namespace TambangEmas
 
         private void OnGUI()
         {
+            if (TambangEmasMenuManager.IsMenuOpen) return;
             if (_player == null) return;
             if (LiftElevatorSystem.IsAnyPanelOpen || EllipticalBookController.IsAnyPanelOpen || GoldDigManager.IsQuizPanelOpen) return;
 

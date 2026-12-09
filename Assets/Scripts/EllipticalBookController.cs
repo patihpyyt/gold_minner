@@ -148,6 +148,7 @@ namespace TambangEmas
 
         private void Update()
         {
+            if (TambangEmasMenuManager.IsMenuOpen) return;
             if (_player == null)
             {
                 _player = FindAnyObjectByType<PlayerMinerController>();
@@ -236,6 +237,7 @@ namespace TambangEmas
 
         private void OnGUI()
         {
+            if (TambangEmasMenuManager.IsMenuOpen) return;
             if (_player == null) return;
             if (BossNpcController.IsAnyPanelOpen || LiftElevatorSystem.IsAnyPanelOpen || GoldDigManager.IsQuizPanelOpen) return;
 

@@ -91,6 +91,7 @@ namespace TambangEmas
 
         private void Update()
         {
+            if (TambangEmasMenuManager.IsMenuOpen) return;
             if (_isDying) return;
             if (_player == null)
             {
@@ -200,6 +201,8 @@ namespace TambangEmas
         private IEnumerator RestartAfterDelay()
         {
             yield return new WaitForSecondsRealtime(instantRestartDelay);
+            TambangEmasMenuManager.SkipMenuOnNextSceneLoad = true;
+            TambangEmasMenuManager.LoadSavedProgressOnNextSceneLoad = false;
             Time.timeScale = 1f;
             Scene current = SceneManager.GetActiveScene();
             if (current.buildIndex >= 0)

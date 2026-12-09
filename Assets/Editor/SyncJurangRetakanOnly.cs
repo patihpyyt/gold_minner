@@ -181,6 +181,9 @@ namespace TambangEmas.Editor
             // 4. Perbaiki mesh emas yang hilang pada GoldDigManager agar semua emas muncul saat digali
             RepairBrokenGoldMeshes();
 
+            // 5. Pastikan TambangEmas_Menu_System terpasang di scene beserta klip audio bawaan
+            EnsureMenuSystem();
+
             EditorSceneManager.MarkSceneDirty(activeScene);
             EditorSceneManager.SaveOpenScenes();
             AssetDatabase.SaveAssets();
@@ -401,6 +404,37 @@ namespace TambangEmas.Editor
                 }
             }
             return b;
+        }
+
+        private static void EnsureMenuSystem()
+        {
+            GameObject menuGo = FindObjectInScene("TambangEmas_Menu_System");
+            if (menuGo == null)
+            {
+                menuGo = new GameObject("TambangEmas_Menu_System");
+            }
+            var menuMgr = menuGo.GetComponent<TambangEmasMenuManager>();
+            if (menuMgr == null)
+            {
+                menuMgr = menuGo.AddComponent<TambangEmasMenuManager>();
+            }
+
+            if (menuMgr.musicClip == null)
+            {
+                var musicPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Audio/Background_Music_Ethereal.prefab");
+                if (musicPrefab != null && musicPrefab.TryGetComponent<AudioSource>(out var ms))
+                    menuMgr.musicClip = ms.clip;
+            }
+            if (menuMgr.caveAmbienceClip == null)
+            {
+                var ambPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Audio/Background_Ambient_Wind.prefab");
+                if (ambPrefab != null && ambPrefab.TryGetComponent<AudioSource>(out var amb))
+                    menuMgr.caveAmbienceClip = amb.clip;
+            }
+
+            EditorUtility.SetDirty(menuMgr);
+            EditorUtility.SetDirty(menuGo);
+            Debug.Log("[SyncJurang] Ensured TambangEmas_Menu_System with TambangEmasMenuManager in scene.");
         }
     }
 }

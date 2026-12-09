@@ -107,7 +107,7 @@ namespace TambangEmas
 
         private void Update()
         {
-            if (_inputBlocked)
+            if (_inputBlocked || TambangEmasMenuManager.IsMenuOpen)
             {
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
@@ -302,15 +302,26 @@ namespace TambangEmas
         {
             var mouse = Mouse.current;
             var kb = Keyboard.current;
-            if (kb != null && kb.escapeKey.wasPressedThisFrame)
+            bool altHeld = kb != null && (kb.leftAltKey.isPressed || kb.rightAltKey.isPressed);
+            if (altHeld || (kb != null && kb.escapeKey.wasPressedThisFrame))
             {
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
             }
             else if (mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
             {
-                Cursor.lockState = CursorLockMode.Locked;
-                Cursor.visible = false;
+                bool overUi = UnityEngine.EventSystems.EventSystem.current != null &&
+                              UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject();
+                bool modalOpen = TambangEmasMenuManager.IsMenuOpen ||
+                                 BossNpcController.IsAnyPanelOpen ||
+                                 EllipticalBookController.IsAnyPanelOpen ||
+                                 LiftElevatorSystem.IsAnyPanelOpen ||
+                                 GoldDigManager.IsQuizPanelOpen;
+                if (!overUi && !modalOpen)
+                {
+                    Cursor.lockState = CursorLockMode.Locked;
+                    Cursor.visible = false;
+                }
             }
         }
 

@@ -44,6 +44,10 @@ public class GoldDigManager : MonoBehaviour
     public float buryDepth = 1.5f;
     public bool showMound = false;        // selalu false, tidak ada tanah bulat petunjuk
 
+    [Header("Posisi Emas Acak Per Lapisan (2 per Lapisan)")]
+    [Tooltip("Aktif: 2 titik emas di tiap lapisan disebar acak di gua & lorong (tidak di lorong saja).")]
+    public bool randomizeGoldPerLayer = true;
+
     [Header("Nyawa / Hati Karakter (Pojok Kiri Atas)")]
     public int maxHearts = 5;
     public int currentHearts = 5;
@@ -88,10 +92,67 @@ public class GoldDigManager : MonoBehaviour
     private Collider[][] _cols;
     private Coroutine[] _riseCoroutines;
     private int _current, _hits;
-    private int _totalValidGold;
-    private int _carriedGoldCount, _carriedGoldPoints;
-    private int _deliveredGoldCount, _scorePoints;
-    private bool _swinging, _done, _dead, _missionCompleted;
+        private int _totalValidGold;
+        private int _carriedGoldCount, _carriedGoldPoints;
+        private int _deliveredGoldCount, _scorePoints;
+        private bool _swinging, _done, _dead, _missionCompleted;
+
+        public int ActiveRandomSeed { get; private set; }
+        public bool IsMissionCompleted => _missionCompleted;
+
+        public void ExportSaveState(out int score, out int delivered, out int carried, out int carriedPts,
+            out int revealedMask, out int collectedMask, out int currentIdx)
+        {
+            score = _scorePoints;
+            delivered = _deliveredGoldCount;
+            carried = _carriedGoldCount;
+            carriedPts = _carriedGoldPoints;
+            currentIdx = _current;
+            revealedMask = 0;
+            collectedMask = 0;
+            for (int i = 0; i < goldItems.Length && i < 30; i++)
+            {
+                if (_revealed != null && i < _revealed.Length && _revealed[i]) revealedMask |= (1 << i);
+                if (_collected != null && i < _collected.Length && _collected[i]) collectedMask |= (1 << i);
+            }
+        }
+
+        public void ImportSaveState(int score, int delivered, int carried, int carriedPts,
+            int revealedMask, int collectedMask, int currentIdx)
+        {
+            _scorePoints = score;
+            _deliveredGoldCount = delivered;
+            _carriedGoldCount = carried;
+            _carriedGoldPoints = carriedPts;
+            _current = Mathf.Clamp(currentIdx, 0, Mathf.Max(0, goldItems.Length - 1));
+
+            for (int i = 0; i < goldItems.Length && i < 30; i++)
+            {
+                if (!_valid[i]) continue;
+                bool isRev = (revealedMask & (1 << i)) != 0;
+                bool isCol = (collectedMask & (1 << i)) != 0;
+                _revealed[i] = isRev;
+                _collected[i] = isCol;
+
+                if (isCol)
+                {
+                    SetGoldVisible(i, false);
+                    if (goldItems[i] != null) goldItems[i].gameObject.SetActive(false);
+                }
+                else if (isRev && goldItems[i] != null)
+                {
+                    goldItems[i].position = _orig[i];
+                    goldItems[i].localScale = _scale[i];
+                    SetGoldVisible(i, true);
+                }
+            }
+
+            SkipInvalid();
+            if (_deliveredGoldCount >= _totalValidGold && _totalValidGold > 0)
+            {
+                _missionCompleted = true;
+            }
+        }
     private string _msg = "";
     private float _msgUntil;
     private Texture2D _arrow;
@@ -259,6 +320,9 @@ public class GoldDigManager : MonoBehaviour
         _riseCoroutines = new Coroutine[n];
         _totalValidGold = 0;
 
+        Vector3[] boundsOffsets = new Vector3[n];
+        float[] clearRadii = new float[n];
+
         for (int i = 0; i < n; i++)
         {
             var g = goldItems[i];
@@ -294,10 +358,21 @@ public class GoldDigManager : MonoBehaviour
             _pos[i] = has ? b.center : g.position;
             _orig[i] = g.position;
             _scale[i] = g.localScale;
+            boundsOffsets[i] = _pos[i] - _orig[i];
+            clearRadii[i] = has ? Mathf.Clamp(Mathf.Max(b.extents.x, b.extents.z) + 0.40f, 0.72f, 1.35f) : 0.85f;
+        }
 
+        if (randomizeGoldPerLayer)
+        {
+            RandomizeGoldPositionsAcrossLayers(boundsOffsets, clearRadii);
+        }
+
+        for (int i = 0; i < n; i++)
+        {
+            if (!_valid[i] || goldItems[i] == null) continue;
             // Sembunyikan total emas sebelum digali
             SetGoldVisible(i, false);
-            g.position = _orig[i] + Vector3.down * buryDepth;
+            goldItems[i].position = _orig[i] + Vector3.down * buryDepth;
         }
 
         _arrow = MakeArrow();
@@ -310,6 +385,183 @@ public class GoldDigManager : MonoBehaviour
         {
             Say("Ambil dulu alat gali (Beliung) di Pos Mandor Gubuk!", 4.5f);
         }
+    }
+
+    private void RandomizeGoldPositionsAcrossLayers(Vector3[] boundsOffsets, float[] clearRadii)
+    {
+        bool useSaved = TambangEmas.TambangEmasMenuManager.UseSavedSeedOnThisLoad && PlayerPrefs.HasKey("TE_SaveGoldSeed");
+        int savedSeed = useSaved ? PlayerPrefs.GetInt("TE_SaveGoldSeed", 0) : 0;
+        if (savedSeed != 0)
+        {
+            ActiveRandomSeed = savedSeed;
+        }
+        else
+        {
+            ActiveRandomSeed = unchecked(System.Environment.TickCount * 397 ^ System.Guid.NewGuid().GetHashCode());
+            if (ActiveRandomSeed == 0) ActiveRandomSeed = 1337;
+        }
+
+        var rng = new System.Random(ActiveRandomSeed);
+        int mask = ~(1 << 2);
+
+        for (int layer = 0; layer < 3; layer++)
+        {
+            float floorY = LayerFloorY[layer];
+            float tunnelStartZ = LayerTunnelStartZ[layer];
+
+            GameObject floorGo = GameObject.Find($"L{layer + 1}_Lantai_Gua");
+            Bounds floorBounds;
+            if (floorGo != null && floorGo.TryGetComponent<Collider>(out var fc))
+                floorBounds = fc.bounds;
+            else
+                floorBounds = new Bounds(new Vector3(0f, floorY, 10.65f + layer * 2f), new Vector3(14f + layer * 3f, 4f, 18f + layer * 4f));
+
+            float caveMinX = floorBounds.min.x + 1.35f;
+            float caveMaxX = floorBounds.max.x - 1.35f;
+            float caveMinZ = Mathf.Max(floorBounds.min.z + 1.35f, 3.6f);
+            float caveMaxZ = Mathf.Max(caveMinZ + 2.5f, tunnelStartZ - 1.2f);
+
+            int idxA = layer * 2;
+            int idxB = layer * 2 + 1;
+            Vector3? placedA = null;
+
+            // Emas A di tiap lapisan selalu tersebar acak di area gua utama (bukan di lorong)
+            if (idxA < goldItems.Length && _valid[idxA] && goldItems[idxA] != null)
+            {
+                if (TryFindValidGoldGroundPoint(floorY, caveMinX, caveMaxX, caveMinZ, caveMaxZ, null, clearRadii[idxA], mask, rng, out Vector3 hitA))
+                {
+                    PlaceGoldAtGround(idxA, hitA, floorY, boundsOffsets[idxA]);
+                    placedA = hitA;
+                }
+            }
+
+            // Emas B di tiap lapisan acak: bisa di area gua utama lain atau di lorong lapisan tersebut (minimal 5m dari Emas A)
+            if (idxB < goldItems.Length && _valid[idxB] && goldItems[idxB] != null)
+            {
+                bool allowTunnel = rng.NextDouble() < 0.45;
+                bool placed = false;
+
+                if (allowTunnel)
+                {
+                    float tunMinZ = tunnelStartZ + 1.5f;
+                    float tunMaxZ = tunnelStartZ + 16.5f;
+                    placed = TryFindValidGoldGroundPoint(floorY, -2.0f, 2.0f, tunMinZ, tunMaxZ, placedA, clearRadii[idxB], mask, rng, out Vector3 hitTunnel);
+                    if (placed) PlaceGoldAtGround(idxB, hitTunnel, floorY, boundsOffsets[idxB]);
+                }
+
+                if (!placed)
+                {
+                    if (TryFindValidGoldGroundPoint(floorY, caveMinX, caveMaxX, caveMinZ, caveMaxZ, placedA, clearRadii[idxB], mask, rng, out Vector3 hitCaveB) ||
+                        TryFindValidGoldGroundPoint(floorY, caveMinX, caveMaxX, caveMinZ, caveMaxZ, null, clearRadii[idxB], mask, rng, out hitCaveB))
+                    {
+                        PlaceGoldAtGround(idxB, hitCaveB, floorY, boundsOffsets[idxB]);
+                    }
+                }
+            }
+        }
+        Physics.SyncTransforms();
+    }
+
+    private void PlaceGoldAtGround(int idx, Vector3 groundPos, float layerFloorY, Vector3 boundsOffset)
+    {
+        Transform g = goldItems[idx];
+        Vector3 oldPos = _orig[idx];
+        float pivotOffsetFromFloor = Mathf.Clamp(oldPos.y - layerFloorY, -0.25f, 0.75f);
+        Vector3 newOrig = new Vector3(groundPos.x, groundPos.y + pivotOffsetFromFloor, groundPos.z);
+        Vector3 delta = newOrig - oldPos;
+
+        g.position = newOrig;
+        _orig[idx] = newOrig;
+        _pos[idx] = newOrig + boundsOffset;
+
+        if (glowObjects != null && idx < glowObjects.Length && glowObjects[idx] != null && !glowObjects[idx].transform.IsChildOf(g))
+        {
+            glowObjects[idx].transform.position += delta;
+        }
+    }
+
+    private bool TryFindValidGoldGroundPoint(float floorY, float minX, float maxX, float minZ, float maxZ,
+        Vector3? avoidPos, float clearRadius, int mask, System.Random rng, out Vector3 groundPos)
+    {
+        groundPos = Vector3.zero;
+        if (maxX <= minX || maxZ <= minZ) return false;
+
+        for (int attempt = 0; attempt < 96; attempt++)
+        {
+            float rx = Mathf.Lerp(minX, maxX, (float)rng.NextDouble());
+            float rz = Mathf.Lerp(minZ, maxZ, (float)rng.NextDouble());
+
+            // Hindari area poros lift / pintu lift
+            if (Mathf.Abs(rx) <= 3.6f && Mathf.Abs(rz) <= 4.2f) continue;
+
+            if (avoidPos.HasValue)
+            {
+                float dOther = Vector2.Distance(new Vector2(rx, rz), new Vector2(avoidPos.Value.x, avoidPos.Value.z));
+                if (dOther < 5.0f) continue;
+            }
+
+            if (!Physics.Raycast(new Vector3(rx, floorY + 2.4f, rz), Vector3.down, out RaycastHit hit, 4.6f, mask, QueryTriggerInteraction.Ignore))
+                continue;
+
+            if (Mathf.Abs(hit.point.y - floorY) > 0.35f || Vector3.Angle(hit.normal, Vector3.up) > 22f)
+                continue;
+
+            if (IsGoldOwnCollider(hit.collider)) continue;
+
+            // Pastikan bukan di bibir jurang Zona_Retakan (uji 4 titik sekeliling harus rata di lantai gua)
+            bool flatSurrounding = true;
+            float probe = 0.85f;
+            Vector2[] ring =
+            {
+                new Vector2(probe, 0f), new Vector2(-probe, 0f),
+                new Vector2(0f, probe), new Vector2(0f, -probe)
+            };
+            for (int r = 0; r < ring.Length; r++)
+            {
+                Vector3 origin = new Vector3(hit.point.x + ring[r].x, hit.point.y + 1.8f, hit.point.z + ring[r].y);
+                if (!Physics.Raycast(origin, Vector3.down, out RaycastHit rimHit, 3.2f, mask, QueryTriggerInteraction.Ignore) ||
+                    Mathf.Abs(rimHit.point.y - hit.point.y) > 0.28f)
+                {
+                    flatSurrounding = false;
+                    break;
+                }
+            }
+            if (!flatSurrounding) continue;
+
+            // Pastikan tidak bertumpuk dengan batu penghalang, penyangga kayu, gerobak, atau dinding
+            Vector3 sphereCenter = hit.point + Vector3.up * (clearRadius + 0.16f);
+            Collider[] overlaps = Physics.OverlapSphere(sphereCenter, clearRadius, mask, QueryTriggerInteraction.Ignore);
+            bool blocked = false;
+            for (int o = 0; o < overlaps.Length; o++)
+            {
+                Collider oc = overlaps[o];
+                if (oc == null || IsGoldOwnCollider(oc)) continue;
+                if (oc.gameObject.name.Contains("Lantai_Gua")) continue;
+                blocked = true;
+                break;
+            }
+            if (blocked) continue;
+
+            // Pastikan ruang kepala cukup untuk berjalan & mengayunkan beliung
+            if (Physics.Raycast(hit.point + Vector3.up * 0.25f, Vector3.up, out RaycastHit ceilHit, 2.0f, mask, QueryTriggerInteraction.Ignore))
+            {
+                if (!IsGoldOwnCollider(ceilHit.collider)) continue;
+            }
+
+            groundPos = hit.point;
+            return true;
+        }
+        return false;
+    }
+
+    private bool IsGoldOwnCollider(Collider col)
+    {
+        if (col == null || goldItems == null) return false;
+        for (int i = 0; i < goldItems.Length; i++)
+        {
+            if (goldItems[i] != null && col.transform.IsChildOf(goldItems[i])) return true;
+        }
+        return false;
     }
 
     public int CarriedGoldCount => _carriedGoldCount;
@@ -565,6 +817,7 @@ public class GoldDigManager : MonoBehaviour
 
     private void Update()
     {
+        if (TambangEmas.TambangEmasMenuManager.IsMenuOpen) return;
         if (_player == null || _dead) return;
 
         int preTunnelLayer = GetPlayerPreTunnelLayer(out float floorY, out float tunnelStartZ);
@@ -1018,7 +1271,7 @@ public class GoldDigManager : MonoBehaviour
             return;
         }
 
-        Vector3 g = _pos[_current];
+        Vector3 g = _pos[GetNearestRemainingGoldOnPlayerLayer(p)];
         float horiz = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(g.x, g.z));
         float vert = Mathf.Abs(p.y - g.y);
         if (horiz <= hintRange && vert <= maxHeightDiff)
@@ -1206,6 +1459,7 @@ public class GoldDigManager : MonoBehaviour
         {
             Say($"Emas diambil! (+{pts} poin | Tas: {_carriedGoldCount} emas). Tukarkan di Bengkel Tambang!", 3.5f);
         }
+        TambangEmas.TambangEmasMenuManager.Instance?.SaveCurrentProgress();
     }
 
     private bool IsPlayerOnSurface()
@@ -1243,6 +1497,7 @@ public class GoldDigManager : MonoBehaviour
         {
             Say($"Berhasil menukarkan {count} emas (+{pts} Poin)! Total: {_scorePoints} Poin | Ditukar: {_deliveredGoldCount}/{_totalValidGold}", 4f);
         }
+        TambangEmas.TambangEmasMenuManager.Instance?.SaveCurrentProgress();
     }
 
     private void StartRise(int i, float targetProgress, float duration, bool overshoot)
@@ -1365,6 +1620,7 @@ public class GoldDigManager : MonoBehaviour
     // ---------- Tampilan ----------
     private void OnGUI()
     {
+        if (TambangEmas.TambangEmasMenuManager.IsMenuOpen) return;
         if (_player == null) return;
         if (_quizOpen)
         {
@@ -1453,13 +1709,14 @@ public class GoldDigManager : MonoBehaviour
         }
         else
         {
-            int layer = _current / 2 + 1;
+            int targetIdx = GetNearestRemainingGoldOnPlayerLayer(_player.position);
+            int layer = targetIdx / 2 + 1;
             GUI.Label(new Rect(x + 12, 28, w - 24, 30),
                 $"MISI BOS   Ditukar {_deliveredGoldCount}/{_totalValidGold}  |  Tas {_carriedGoldCount}", big);
-            string req = (_current < bossRequests.Length) ? bossRequests[_current] : "";
+            string req = (targetIdx < bossRequests.Length) ? bossRequests[targetIdx] : "";
             GUI.Label(new Rect(x + 12, 62, w - 24, 70), req, mid);
 
-            Vector3 p = _player.position, g = _pos[_current];
+            Vector3 p = _player.position, g = _pos[targetIdx];
             float horiz = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(g.x, g.z));
             float dy = g.y - p.y;
             bool sameLayer = Mathf.Abs(dy) <= maxHeightDiff;
@@ -1470,7 +1727,7 @@ public class GoldDigManager : MonoBehaviour
 
             if (onAnyCollectible)
                 hint = "EMAS SUDAH MUNCUL! Tekan [E] untuk mengambil emas.";
-            else if (_revealed[_current] && !_collected[_current])
+            else if (_revealed[targetIdx] && !_collected[targetIdx])
                 hint = sameLayer ? $"Emas sudah muncul! Dekati ({horiz:0} m) & tekan [E]." : $"Emas di Lapisan {layer} sudah muncul! Ambil dulu.";
             else if (IsPlayerOnSurface() && _carriedGoldCount > 0)
             {
@@ -1516,6 +1773,26 @@ public class GoldDigManager : MonoBehaviour
             ms.normal.textColor = Color.white;
             GUI.Label(new Rect(0, Screen.height - 195, Screen.width, 50), _msg, ms);
         }
+    }
+
+    private int GetNearestRemainingGoldOnPlayerLayer(Vector3 playerPos)
+    {
+        int best = -1;
+        float bestDist = float.MaxValue;
+        for (int i = 0; i < goldItems.Length; i++)
+        {
+            if (!_valid[i] || _collected[i]) continue;
+            if (Mathf.Abs(_pos[i].y - playerPos.y) <= maxHeightDiff)
+            {
+                float d = Vector2.Distance(new Vector2(playerPos.x, playerPos.z), new Vector2(_pos[i].x, _pos[i].z));
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    best = i;
+                }
+            }
+        }
+        return best >= 0 ? best : _current;
     }
 
     private void DrawCompassArrow(Vector3 worldDir, float panelX, float panelW, float centerY)

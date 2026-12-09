@@ -299,8 +299,23 @@ namespace TambangEmas
             if (_panelRowTex != null) Destroy(_panelRowTex);
         }
 
+        public void TeleportLiftToFloor(int floorIdx)
+        {
+            if (floorOffsets == null || floorOffsets.Length == 0 || liftCabinRoot == null) return;
+            _currentFloor = Mathf.Clamp(floorIdx, 0, floorOffsets.Length - 1);
+            _targetFloor = _currentFloor;
+            _state = ElevatorState.IdleClosed;
+            _doorOpenness = 0f;
+            Vector3 p = liftCabinRoot.position;
+            liftCabinRoot.position = new Vector3(p.x, _startCabinPos.y + floorOffsets[_currentFloor], p.z);
+            ApplyDoorOpenness(0f);
+            UpdateCableLength();
+            Physics.SyncTransforms();
+        }
+
         private void Update()
         {
+            if (TambangEmasMenuManager.IsMenuOpen) return;
             if (_player == null) _player = FindFirstObjectByType<PlayerMinerController>();
             if (_hudMessageTimer > 0f) _hudMessageTimer -= Time.deltaTime;
             if (_leverActionLockTimer > 0f) _leverActionLockTimer -= Time.deltaTime;
@@ -654,6 +669,7 @@ namespace TambangEmas
 
         private void OnGUI()
         {
+            if (TambangEmasMenuManager.IsMenuOpen) return;
             if (BossNpcController.IsAnyPanelOpen || EllipticalBookController.IsAnyPanelOpen || GoldDigManager.IsQuizPanelOpen) return;
 
             if (_floorPanelOpen)
