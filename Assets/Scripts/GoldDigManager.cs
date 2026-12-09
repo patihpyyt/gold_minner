@@ -517,7 +517,7 @@ public class GoldDigManager : MonoBehaviour
 
         UpdateCreaturesAttackAndChase(preTunnelLayer, floorY, tunnelStartZ);
 
-        if (TambangEmas.BossNpcController.IsAnyPanelOpen) return;
+        if (TambangEmas.BossNpcController.IsAnyPanelOpen || TambangEmas.LiftElevatorSystem.IsAnyPanelOpen) return;
 
         var kb = Keyboard.current;
         if (kb == null) return;
@@ -1200,7 +1200,7 @@ public class GoldDigManager : MonoBehaviour
     private void OnGUI()
     {
         if (_player == null) return;
-        if (TambangEmas.BossNpcController.IsAnyPanelOpen) return;
+        if (TambangEmas.BossNpcController.IsAnyPanelOpen || TambangEmas.LiftElevatorSystem.IsAnyPanelOpen) return;
 
         // Ikon Hati di Pojok Kiri Atas
         float heartSize = 28f;

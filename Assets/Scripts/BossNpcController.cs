@@ -4,7 +4,8 @@ using UnityEngine.InputSystem;
 namespace TambangEmas
 {
     /// <summary>
-    /// Mengelola NPC Bos Mandor (gabungan Karakter_Bos_Mandor_NPC + Object_49..Object_73),
+    /// Mengelola NPC Bos Mandor (gabungan Karakter_Bos_Mandor_NPC + Object_49..Object_73):
+    /// animasi hidup (bernapas, menoleh, melambai, gestur bicara, patroli kecil di sekitar pos),
     /// orientasi menghadap pemain, interaksi tombol [E], dan Panel Instruksi permainan.
     /// </summary>
     public class BossNpcController : MonoBehaviour
@@ -14,10 +15,18 @@ namespace TambangEmas
         [Header("Identitas & Interaksi NPC")]
         public string npcDisplayName = "Bos Mandor Tambang";
         public float interactRadius = 2.35f;
+        public float awarenessRadius = 6.0f;
         public float labelVisibleRadius = 8.5f;
         public float maxHeightDiff = 2.5f;
         public bool facePlayerWhenNearby = true;
         public float turnSpeed = 5.5f;
+
+        [Header("Gerakan Hidup NPC (Idle, Lambaian, Gestur & Patroli)")]
+        public bool enableLifelikeAnimation = true;
+        public bool enableSmallPatrol = true;
+        public float patrolRadius = 1.15f;
+        public float patrolWalkSpeed = 1.05f;
+        public float waveCooldown = 16f;
 
         private PlayerMinerController _player;
         private GoldDigManager _goldManager;
@@ -27,6 +36,34 @@ namespace TambangEmas
         private bool _inRange;
         private bool _panelOpen;
         private float _ignoreInputUntil;
+
+        // Skeleton bones untuk animasi prosedural Bos_Mandor_NPC
+        private Transform _hips, _spine, _spine1, _spine2, _neck, _head;
+        private Transform _leftShoulder, _leftArm, _leftForeArm;
+        private Transform _rightShoulder, _rightArm, _rightForeArm;
+        private Transform _leftUpLeg, _leftLeg, _rightUpLeg, _rightLeg;
+
+        private Transform[] _animBones;
+        private Quaternion[] _restLocalRots;
+        private Vector3 _hipsRestLocalPos;
+        private bool _bonesReady;
+
+        // State perilaku hidup NPC
+        private Vector3 _homePos;
+        private float _groundOffsetY;
+        private Vector3 _patrolTarget;
+        private bool _isWalking;
+        private float _patrolWaitTimer;
+        private float _walkCycle;
+        private float _walkBlend;
+        private float _animTime;
+        private float _waveTimer;
+        private float _nextWaveAllowedTime;
+        private bool _wasPlayerNearForWave;
+        private int _patrolStepIndex;
+        private float _headYawCur;
+        private float _headPitchCur;
+        private int _groundMask;
 
         private Texture2D _backdropTex;
         private Texture2D _panelTex;
@@ -39,6 +76,7 @@ namespace TambangEmas
         private void Awake()
         {
             EnsureTextures();
+            _groundMask = ~(1 << 2);
         }
 
         private void Start()
@@ -50,6 +88,16 @@ namespace TambangEmas
             _cam = Camera.main;
 
             EnsureUnifiedBosParts();
+            CacheBones();
+
+            _homePos = transform.position;
+            if (Physics.Raycast(_homePos + Vector3.up * 1.2f, Vector3.down, out RaycastHit hit, 3.0f, _groundMask, QueryTriggerInteraction.Ignore))
+                _groundOffsetY = Mathf.Clamp(_homePos.y - hit.point.y, 0f, 0.22f);
+            else
+                _groundOffsetY = 0f;
+
+            _patrolTarget = _homePos;
+            _patrolWaitTimer = 2.8f;
 
             if (_player != null)
             {
@@ -72,7 +120,6 @@ namespace TambangEmas
 
         private void EnsureUnifiedBosParts()
         {
-            // Pastikan jika ada Object_49..Object_73 yang terlepas, semuanya berada di bawah NPC Bos ini
             for (int n = 49; n <= 73; n++)
             {
                 var part = GameObject.Find("Object_" + n);
@@ -81,6 +128,58 @@ namespace TambangEmas
                     part.transform.SetParent(transform, true);
                 }
             }
+        }
+
+        private void CacheBones()
+        {
+            _hips = FindDeep(transform, "hips_1");
+            _spine = FindDeep(transform, "spine_3");
+            _spine1 = FindDeep(transform, "spine1_8");
+            _spine2 = FindDeep(transform, "spine2_9");
+            _neck = FindDeep(transform, "neck_12");
+            _head = FindDeep(transform, "head_37");
+
+            _leftShoulder = FindDeep(transform, "leftshoulder_10");
+            _leftArm = FindDeep(transform, "leftarm_13");
+            _leftForeArm = FindDeep(transform, "leftforearm_14");
+
+            _rightShoulder = FindDeep(transform, "rightshoulder_11");
+            _rightArm = FindDeep(transform, "rightarm_25");
+            _rightForeArm = FindDeep(transform, "rightforearm_26");
+
+            _leftUpLeg = FindDeep(transform, "leftupleg_2");
+            _leftLeg = FindDeep(transform, "leftleg_5");
+            _rightUpLeg = FindDeep(transform, "rightupleg_4");
+            _rightLeg = FindDeep(transform, "rightleg_39");
+
+            _animBones = new[]
+            {
+                _hips, _spine, _spine1, _spine2, _neck, _head,
+                _leftShoulder, _leftArm, _leftForeArm,
+                _rightShoulder, _rightArm, _rightForeArm,
+                _leftUpLeg, _leftLeg, _rightUpLeg, _rightLeg
+            };
+
+            _restLocalRots = new Quaternion[_animBones.Length];
+            for (int i = 0; i < _animBones.Length; i++)
+            {
+                if (_animBones[i] != null)
+                    _restLocalRots[i] = _animBones[i].localRotation;
+            }
+
+            if (_hips != null) _hipsRestLocalPos = _hips.localPosition;
+            _bonesReady = _hips != null && _head != null && _leftArm != null && _rightArm != null;
+        }
+
+        private static Transform FindDeep(Transform root, string exactName)
+        {
+            if (root.name == exactName) return root;
+            foreach (Transform c in root)
+            {
+                var found = FindDeep(c, exactName);
+                if (found != null) return found;
+            }
+            return null;
         }
 
         private void EnsureTextures()
@@ -102,6 +201,9 @@ namespace TambangEmas
 
         private void Update()
         {
+            _animTime += Time.deltaTime;
+            if (_waveTimer > 0f) _waveTimer = Mathf.Max(0f, _waveTimer - Time.deltaTime);
+
             if (_player == null)
             {
                 _player = FindAnyObjectByType<PlayerMinerController>();
@@ -117,17 +219,18 @@ namespace TambangEmas
 
             bool pickaxeTakingPriority = _pickaxePickup != null && _pickaxePickup.IsPlayerInRange;
             _inRange = !pickaxeTakingPriority && horiz <= interactRadius && vert <= maxHeightDiff;
+            bool playerAware = horiz <= awarenessRadius && vert <= maxHeightDiff;
 
-            if (facePlayerWhenNearby && horiz <= 5.5f && vert <= maxHeightDiff)
+            // Lambaian sapaan ramah saat pemain baru mendekat
+            bool inWaveZone = horiz <= 4.4f && vert <= maxHeightDiff;
+            if (inWaveZone && !_wasPlayerNearForWave && !_panelOpen && Time.time >= _nextWaveAllowedTime)
             {
-                Vector3 dir = p - transform.position;
-                dir.y = 0f;
-                if (dir.sqrMagnitude > 0.01f)
-                {
-                    Quaternion targetRot = Quaternion.LookRotation(dir.normalized, Vector3.up);
-                    transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * turnSpeed);
-                }
+                _waveTimer = 1.65f;
+                _nextWaveAllowedTime = Time.time + waveCooldown;
             }
+            _wasPlayerNearForWave = inWaveZone;
+
+            UpdateMovementAndFacing(p, playerAware);
 
             var kb = Keyboard.current;
             if (kb == null || Time.unscaledTime < _ignoreInputUntil) return;
@@ -145,6 +248,239 @@ namespace TambangEmas
             }
         }
 
+        private void UpdateMovementAndFacing(Vector3 playerPos, bool playerAware)
+        {
+            // Saat panel terbuka atau pemain dekat, Bos berhenti patroli & menghadap pemain
+            if (_panelOpen || playerAware || !enableSmallPatrol)
+            {
+                _isWalking = false;
+                if (facePlayerWhenNearby && (playerAware || _panelOpen))
+                {
+                    Vector3 dir = playerPos - transform.position;
+                    dir.y = 0f;
+                    if (dir.sqrMagnitude > 0.01f)
+                    {
+                        Quaternion targetRot = Quaternion.LookRotation(dir.normalized, Vector3.up);
+                        transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * turnSpeed);
+                    }
+                }
+            }
+            else
+            {
+                if (_isWalking)
+                {
+                    Vector3 flatCur = new Vector3(transform.position.x, 0f, transform.position.z);
+                    Vector3 flatDst = new Vector3(_patrolTarget.x, 0f, _patrolTarget.z);
+                    Vector3 toDst = flatDst - flatCur;
+                    float dist = toDst.magnitude;
+
+                    if (dist <= 0.12f)
+                    {
+                        _isWalking = false;
+                        _patrolWaitTimer = Random.Range(3.5f, 5.8f);
+                    }
+                    else
+                    {
+                        Vector3 dir = toDst / dist;
+                        Quaternion lookRot = Quaternion.LookRotation(dir, Vector3.up);
+                        transform.rotation = Quaternion.Slerp(transform.rotation, lookRot, Time.deltaTime * 5.0f);
+
+                        Vector3 step = dir * (patrolWalkSpeed * Time.deltaTime);
+                        Vector3 nextPos = transform.position + step;
+
+                        // Pastikan tidak menabrak peti/dinding/pemain (abaikan collider milik Bos sendiri) dan tetap di atas tanah yang valid
+                        bool blocked = false;
+                        foreach (var hitInfo in Physics.SphereCastAll(transform.position + Vector3.up * 0.9f, 0.34f, dir, step.magnitude + 0.35f, _groundMask, QueryTriggerInteraction.Ignore))
+                        {
+                            if (hitInfo.collider != null && !hitInfo.collider.transform.IsChildOf(transform))
+                            {
+                                blocked = true;
+                                break;
+                            }
+                        }
+                        if (!blocked && Physics.Raycast(nextPos + Vector3.up * 1.2f, Vector3.down, out RaycastHit groundHit, 2.5f, _groundMask, QueryTriggerInteraction.Ignore))
+                        {
+                            float nextY = groundHit.point.y + _groundOffsetY;
+                            if (Mathf.Abs(nextY - _homePos.y) <= 0.45f)
+                            {
+                                transform.position = new Vector3(nextPos.x, nextY, nextPos.z);
+                            }
+                            else
+                            {
+                                _isWalking = false;
+                                _patrolWaitTimer = 3.0f;
+                            }
+                        }
+                        else
+                        {
+                            _isWalking = false;
+                            _patrolWaitTimer = 3.0f;
+                        }
+                    }
+                }
+                else
+                {
+                    _patrolWaitTimer -= Time.deltaTime;
+                    if (_patrolWaitTimer <= 0f)
+                    {
+                        PickNextPatrolPoint();
+                    }
+                }
+            }
+
+            _walkBlend = Mathf.MoveTowards(_walkBlend, _isWalking ? 1f : 0f, Time.deltaTime * 5.0f);
+            if (_walkBlend > 0.01f)
+            {
+                _walkCycle += Time.deltaTime * (patrolWalkSpeed * 5.4f);
+            }
+        }
+
+        private void PickNextPatrolPoint()
+        {
+            // Pola jalan bolak-balik santai di area datar depan pos mandor
+            Vector3[] offsets =
+            {
+                new Vector3(0.0f, 0f, 0.0f),
+                new Vector3(-0.65f, 0f, -0.55f),
+                new Vector3(0.55f, 0f, -0.45f),
+                new Vector3(-0.50f, 0f, 0.55f)
+            };
+
+            _patrolStepIndex = (_patrolStepIndex + 1) % offsets.Length;
+            Vector3 cand = _homePos + Vector3.ClampMagnitude(offsets[_patrolStepIndex], patrolRadius);
+            if (Vector2.Distance(new Vector2(cand.x, cand.z), new Vector2(transform.position.x, transform.position.z)) < 0.3f)
+            {
+                _patrolStepIndex = (_patrolStepIndex + 1) % offsets.Length;
+                cand = _homePos + Vector3.ClampMagnitude(offsets[_patrolStepIndex], patrolRadius);
+            }
+            _patrolTarget = cand;
+            _isWalking = true;
+        }
+
+        private void LateUpdate()
+        {
+            if (!enableLifelikeAnimation || !_bonesReady) return;
+            ApplyProceduralNpcAnimation();
+        }
+
+        private void ApplyProceduralNpcAnimation()
+        {
+            // 1. Reset tulang ke rest pose sebelum menerapkan animasi frame ini
+            for (int i = 0; i < _animBones.Length; i++)
+            {
+                if (_animBones[i] != null)
+                    _animBones[i].localRotation = _restLocalRots[i];
+            }
+            if (_hips != null) _hips.localPosition = _hipsRestLocalPos;
+
+            Vector3 rightAx = transform.right;
+            Vector3 upAx = transform.up;
+            Vector3 fwdAx = transform.forward;
+
+            float t = _animTime;
+            float breath = Mathf.Sin(t * 2.1f);
+            float slowSway = Mathf.Sin(t * 0.95f);
+
+            // 2. Hitung sudut lirikan kepala ke arah pemain (atau menoleh mengamati tambang saat idle)
+            float desiredHeadYaw = Mathf.Sin(t * 0.55f) * 20f;
+            float desiredHeadPitch = Mathf.Sin(t * 0.85f) * 4f;
+
+            if (_player != null)
+            {
+                Vector3 toPlayer = (_player.transform.position + Vector3.up * 1.55f) - _head.position;
+                float horizDist = new Vector2(toPlayer.x, toPlayer.z).magnitude;
+                if (horizDist <= awarenessRadius && Mathf.Abs(toPlayer.y) <= maxHeightDiff)
+                {
+                    Vector3 flatDir = new Vector3(toPlayer.x, 0f, toPlayer.z);
+                    if (flatDir.sqrMagnitude > 0.001f)
+                    {
+                        desiredHeadYaw = Mathf.Clamp(Vector3.SignedAngle(fwdAx, flatDir.normalized, upAx), -42f, 42f);
+                    }
+                    desiredHeadPitch = Mathf.Clamp(-Mathf.Atan2(toPlayer.y, Mathf.Max(0.4f, horizDist)) * Mathf.Rad2Deg, -18f, 18f);
+                }
+            }
+
+            _headYawCur = Mathf.Lerp(_headYawCur, desiredHeadYaw, Time.deltaTime * 6f);
+            _headPitchCur = Mathf.Lerp(_headPitchCur, desiredHeadPitch, Time.deltaTime * 6f);
+
+            // 3. Animasi berjalan santai (kaki, lutut, pinggul, dan ayunan tangan berlawanan)
+            float stride = Mathf.Sin(_walkCycle) * _walkBlend;
+            float leftLegSwing = stride * 22f;
+            float rightLegSwing = -stride * 22f;
+            float leftKneeBend = Mathf.Max(0f, -Mathf.Cos(_walkCycle)) * 28f * _walkBlend;
+            float rightKneeBend = Mathf.Max(0f, Mathf.Cos(_walkCycle)) * 28f * _walkBlend;
+            float walkHipBob = Mathf.Abs(Mathf.Sin(_walkCycle)) * 0.022f * _walkBlend;
+
+            if (_hips != null)
+            {
+                _hips.position += Vector3.up * (breath * 0.007f + walkHipBob);
+                RotateBone(_hips, slowSway * 1.6f * (1f - _walkBlend) + Mathf.Cos(_walkCycle) * 2.5f * _walkBlend, fwdAx);
+            }
+
+            RotateBone(_leftUpLeg, leftLegSwing, rightAx);
+            RotateBone(_leftLeg, leftKneeBend, rightAx);
+            RotateBone(_rightUpLeg, rightLegSwing, rightAx);
+            RotateBone(_rightLeg, rightKneeBend, rightAx);
+
+            // 4. Bernapas & postur tubuh bagian atas
+            float talkWeight = _panelOpen ? 1f : 0f;
+            float talkGestureA = Mathf.Sin(t * 4.2f) * talkWeight;
+            float talkGestureB = Mathf.Cos(t * 3.1f) * talkWeight;
+
+            RotateBone(_spine, breath * 1.4f + talkWeight * 3.5f, rightAx);
+            RotateBone(_spine1, breath * 1.6f + slowSway * 1.5f * (1f - talkWeight), rightAx);
+            RotateBone(_spine2, breath * 1.2f, rightAx);
+            RotateBone(_spine2, slowSway * 2.2f + talkGestureB * 3.5f, upAx);
+
+            float nodOffset = _panelOpen ? Mathf.Sin(t * 3.6f) * 6f : (_waveTimer > 0f ? 5f : 0f);
+            RotateBone(_neck, _headYawCur * 0.38f, upAx);
+            RotateBone(_neck, _headPitchCur * 0.35f + nodOffset * 0.4f, rightAx);
+            RotateBone(_head, _headYawCur * 0.62f, upAx);
+            RotateBone(_head, _headPitchCur * 0.65f + nodOffset * 0.6f, rightAx);
+
+            // 5. Lengan santai di samping tubuh + ayunan jalan + lambaian sapaan + gestur menjelaskan misi
+            // Turunkan lengan dari A-pose ke postur mandor yang santai
+            float leftArmTuck = 22f + breath * 1.1f;
+            float rightArmTuck = 22f + breath * 1.1f;
+
+            float leftArmFwd = -4f + (-stride * 18f) + talkWeight * (-18f - talkGestureA * 12f);
+            float leftForeArmBend = -16f - Mathf.Max(0f, stride) * 10f - talkWeight * (36f + talkGestureB * 14f);
+
+            float rightArmFwd = -4f + (stride * 18f) + talkWeight * (-22f + talkGestureA * 15f);
+            float rightForeArmBend = -18f - Mathf.Max(0f, -stride) * 10f - talkWeight * (42f - talkGestureA * 16f);
+            float rightForeArmSideWave = 0f;
+
+            if (_waveTimer > 0f && !_panelOpen)
+            {
+                float norm = 1f - (_waveTimer / 1.65f);
+                float env = norm < 0.2f ? Mathf.SmoothStep(0f, 1f, norm / 0.2f)
+                          : (norm > 0.78f ? Mathf.SmoothStep(1f, 0f, (norm - 0.78f) / 0.22f) : 1f);
+                float waveOsc = Mathf.Sin(t * 11f);
+                rightArmTuck = Mathf.Lerp(rightArmTuck, -82f, env); // angkat tangan kanan keluar-atas
+                rightArmFwd = Mathf.Lerp(rightArmFwd, -26f, env);
+                rightForeArmBend = Mathf.Lerp(rightForeArmBend, -58f, env);
+                rightForeArmSideWave = waveOsc * 22f * env;
+            }
+
+            RotateBone(_leftShoulder, breath * 0.8f, fwdAx);
+            RotateBone(_leftArm, leftArmTuck, fwdAx);
+            RotateBone(_leftArm, leftArmFwd, rightAx);
+            RotateBone(_leftForeArm, leftForeArmBend, rightAx);
+
+            RotateBone(_rightShoulder, -breath * 0.8f, fwdAx);
+            RotateBone(_rightArm, -rightArmTuck, fwdAx);
+            RotateBone(_rightArm, rightArmFwd, rightAx);
+            RotateBone(_rightForeArm, rightForeArmBend, rightAx);
+            if (Mathf.Abs(rightForeArmSideWave) > 0.05f)
+                RotateBone(_rightForeArm, rightForeArmSideWave, fwdAx);
+        }
+
+        private static void RotateBone(Transform bone, float angleDeg, Vector3 worldAxis)
+        {
+            if (bone != null && Mathf.Abs(angleDeg) > 0.001f)
+                bone.rotation = Quaternion.AngleAxis(angleDeg, worldAxis) * bone.rotation;
+        }
+
         public void SetPanelOpen(bool open)
         {
             _panelOpen = open;
@@ -160,6 +496,7 @@ namespace TambangEmas
         private void OnGUI()
         {
             if (_player == null) return;
+            if (LiftElevatorSystem.IsAnyPanelOpen) return;
 
             if (_panelOpen)
             {
@@ -189,12 +526,12 @@ namespace TambangEmas
             float dist = Vector3.Distance(_player.transform.position, transform.position);
             if (dist > labelVisibleRadius) return;
 
-            Vector3 headWorld = transform.position + Vector3.up * 2.18f;
+            Vector3 headWorld = (_head != null ? _head.position : transform.position + Vector3.up * 1.8f) + Vector3.up * 0.42f;
             Vector3 screenPos = _cam.WorldToScreenPoint(headWorld);
             if (screenPos.z <= 0.1f) return;
 
             float guiY = Screen.height - screenPos.y;
-            float badgeW = 210f;
+            float badgeW = 220f;
             float badgeH = 30f;
 
             GUIStyle badgeStyle = new GUIStyle(GUI.skin.box)
@@ -213,7 +550,6 @@ namespace TambangEmas
         {
             EnsureTextures();
 
-            // Latar belakang gelap semi-transparan
             GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), _backdropTex);
 
             float panelW = Mathf.Min(820f, Screen.width - 48f);
@@ -234,7 +570,6 @@ namespace TambangEmas
             GUI.Label(new Rect(px + 16f, py + 8f, panelW - 32f, 40f),
                 "BOS MANDOR TAMBANG — PANEL INSTRUKSI & MISI", titleStyle);
 
-            // Dialog Bos dinamis sesuai progres pemain
             float bossBoxY = py + 68f;
             float bossBoxH = 74f;
             GUI.DrawTexture(new Rect(px + 20f, bossBoxY, panelW - 40f, bossBoxH), _cardTex);
@@ -257,7 +592,6 @@ namespace TambangEmas
             GUI.Label(new Rect(px + 32f, bossBoxY + 6f, panelW - 64f, 24f), "Pesan Bos Mandor Saat Ini:", bossTitleStyle);
             GUI.Label(new Rect(px + 32f, bossBoxY + 28f, panelW - 64f, 44f), bossSpeech, bodyStyle);
 
-            // Kotak Panduan Langkah Bermain
             float guideY = bossBoxY + bossBoxH + 12f;
             float guideH = panelH - (guideY - py) - 102f;
             GUI.DrawTexture(new Rect(px + 20f, guideY, panelW - 40f, guideH), _cardTex);
@@ -288,7 +622,6 @@ namespace TambangEmas
 
             GUI.Label(new Rect(px + 32f, guideY + 34f, panelW - 64f, guideH - 42f), instructions, guideBodyStyle);
 
-            // Baris Kontrol & Tombol Tutup
             float footerY = py + panelH - 84f;
             var ctrlStyle = new GUIStyle(GUI.skin.label)
             {

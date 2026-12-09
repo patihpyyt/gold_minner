@@ -174,7 +174,7 @@ namespace TambangEmas
         private void Update()
         {
             if (_pickedUp || pickaxeVisual == null) return;
-            if (BossNpcController.IsAnyPanelOpen)
+            if (BossNpcController.IsAnyPanelOpen || LiftElevatorSystem.IsAnyPanelOpen)
             {
                 _inRange = false;
                 return;
@@ -238,7 +238,7 @@ namespace TambangEmas
 
         private void OnGUI()
         {
-            if (_pickedUp || !_inRange || BossNpcController.IsAnyPanelOpen) return;
+            if (_pickedUp || !_inRange || BossNpcController.IsAnyPanelOpen || LiftElevatorSystem.IsAnyPanelOpen) return;
 
             GUIStyle style = new GUIStyle(GUI.skin.box)
             {
