@@ -71,15 +71,15 @@ public class GoldDigManager : MonoBehaviour
     public GameObject[] creaturePrefabs;
     [Tooltip("Perbesaran ukuran ular & kalajengking.")]
     public float creatureScaleMultiplier = 1.85f;
-    [Tooltip("Jumlah hewan maksimal yang muncul per tahap emas (muncul beberapa kali, tidak menumpuk di 1 titik).")]
-    public int creatureSpawnCount = 6;
+    [Tooltip("Jumlah hewan maksimal yang muncul per tahap emas (dibatasi agar tidak terlalu ramai).")]
+    public int creatureSpawnCount = 3;
     [Tooltip("Jarak sebar posisi kemunculan hewan di sekitar area sebelum lorong.")]
     public float creatureSpreadRadius = 3.8f;
-    public float creatureMoveSpeed = 2.3f;
+    public float creatureMoveSpeed = 2.2f;
     public float creatureAttackRange = 1.75f;
     public float creatureEmergenceDuration = 0.45f;
-    public float creatureActiveDuration = 4.2f;
-    public float creatureSpawnInterval = 2.2f;
+    public float creatureActiveDuration = 3.5f;
+    public float creatureSpawnInterval = 3.0f;
 
     private Transform _player, _cam;
     private TambangEmas.PlayerMinerController _pmc;
@@ -362,6 +362,8 @@ public class GoldDigManager : MonoBehaviour
             clearRadii[i] = has ? Mathf.Clamp(Mathf.Max(b.extents.x, b.extents.z) + 0.40f, 0.72f, 1.35f) : 0.85f;
         }
 
+        SimplifyExcessiveObstacles();
+
         if (randomizeGoldPerLayer)
         {
             RandomizeGoldPositionsAcrossLayers(boundsOffsets, clearRadii);
@@ -443,9 +445,9 @@ public class GoldDigManager : MonoBehaviour
 
                 if (allowTunnel)
                 {
-                    float tunMinZ = tunnelStartZ + 1.5f;
-                    float tunMaxZ = tunnelStartZ + 16.5f;
-                    placed = TryFindValidGoldGroundPoint(floorY, -2.0f, 2.0f, tunMinZ, tunMaxZ, placedA, clearRadii[idxB], mask, rng, out Vector3 hitTunnel);
+                    float tunMinZ = tunnelStartZ + 2.6f;
+                    float tunMaxZ = tunnelStartZ + 15.0f;
+                    placed = TryFindValidGoldGroundPoint(floorY, -0.45f, 0.45f, tunMinZ, tunMaxZ, placedA, clearRadii[idxB], mask, rng, out Vector3 hitTunnel);
                     if (placed) PlaceGoldAtGround(idxB, hitTunnel, floorY, boundsOffsets[idxB]);
                 }
 
@@ -465,18 +467,49 @@ public class GoldDigManager : MonoBehaviour
     private void PlaceGoldAtGround(int idx, Vector3 groundPos, float layerFloorY, Vector3 boundsOffset)
     {
         Transform g = goldItems[idx];
-        Vector3 oldPos = _orig[idx];
-        float pivotOffsetFromFloor = Mathf.Clamp(oldPos.y - layerFloorY, -0.25f, 0.75f);
-        Vector3 newOrig = new Vector3(groundPos.x, groundPos.y + pivotOffsetFromFloor, groundPos.z);
-        Vector3 delta = newOrig - oldPos;
+        Vector3 oldCenter = _pos[idx];
+        float centerAboveFloor = Mathf.Clamp(oldCenter.y - layerFloorY, 0.14f, 0.72f);
+        Vector3 newCenter = new Vector3(groundPos.x, groundPos.y + centerAboveFloor, groundPos.z);
+        Vector3 newOrig = newCenter - boundsOffset;
+        Vector3 delta = newCenter - oldCenter;
 
         g.position = newOrig;
         _orig[idx] = newOrig;
-        _pos[idx] = newOrig + boundsOffset;
+        _pos[idx] = newCenter;
 
         if (glowObjects != null && idx < glowObjects.Length && glowObjects[idx] != null && !glowObjects[idx].transform.IsChildOf(g))
         {
             glowObjects[idx].transform.position += delta;
+        }
+    }
+
+    private void SimplifyExcessiveObstacles()
+    {
+        string[] redundantObstacles =
+        {
+            "L1_Batu_Reruntuhan_2",
+            "L1_Batu_Reruntuhan_2_ZonaBahaya",
+            "L1_Penyangga_Kayu_2",
+            "L1_Penyangga_Kayu_3",
+            "L2_Batu_Penghalang_Besar_2",
+            "L2_Batu_Penghalang_Besar_2_ZonaBahaya",
+            "L2_Stalagmit_2",
+            "L2_Stalagmit_3",
+            "L2_Penyangga_Kayu_2",
+            "L2_Penyangga_Kayu_3",
+            "L3_Kristal_Gua_5",
+            "L3_Kristal_Gua_5_Light",
+            "L3_Kristal_Gua_6",
+            "L3_Kristal_Gua_6_Light"
+        };
+
+        for (int i = 0; i < redundantObstacles.Length; i++)
+        {
+            GameObject go = GameObject.Find(redundantObstacles[i]);
+            if (go != null && go.activeSelf)
+            {
+                go.SetActive(false);
+            }
         }
     }
 
@@ -960,19 +993,19 @@ public class GoldDigManager : MonoBehaviour
         if (_spawnLoopCoroutine != null) StopCoroutine(_spawnLoopCoroutine);
         RemoveAllCreatures();
 
-        int maxSpawns = Mathf.Clamp(creatureSpawnCount, 5, 6);
+        int maxSpawns = Mathf.Clamp(creatureSpawnCount, 2, 3);
         if (!_dead && _layerSpawnedCount[layer] < maxSpawns)
             _spawnLoopCoroutine = StartCoroutine(CreatureLayerSpawnRoutine(layer, floorY, tunnelStartZ, maxSpawns));
     }
 
     private IEnumerator CreatureLayerSpawnRoutine(int layer, float floorY, float tunnelStartZ, int maxSpawns)
     {
-        yield return new WaitForSeconds(0.45f);
+        yield return new WaitForSeconds(0.55f);
 
         while (!_dead && _activePreTunnelLayer == layer && _layerSpawnedCount[layer] < maxSpawns)
         {
-            // Batasi maksimal 2 hewan aktif bersamaan agar terasa adil dan rapi
-            if (_activeCreatures.Count < 2 && _player != null &&
+            // Batasi maksimal 1 hewan aktif bersamaan agar rintangan tidak terlalu ramai
+            if (_activeCreatures.Count < 1 && _player != null &&
                 TryFindPreTunnelSpawnPoint(_player.position, floorY, tunnelStartZ, _layerSpawnedCount[layer] + layer * 7, out Vector3 groundPos))
             {
                 int seed = layer * 10 + _layerSpawnedCount[layer];
@@ -983,7 +1016,7 @@ public class GoldDigManager : MonoBehaviour
                 }
                 StartCoroutine(EmergeSingleCreature(groundPos, layer, floorY, seed));
             }
-            yield return new WaitForSeconds(Mathf.Clamp(creatureSpawnInterval, 1.4f, 2.5f));
+            yield return new WaitForSeconds(Mathf.Clamp(creatureSpawnInterval, 2.4f, 3.6f));
         }
         _spawnLoopCoroutine = null;
     }
@@ -1280,13 +1313,33 @@ public class GoldDigManager : MonoBehaviour
             Say("Tidak ada emas di titik ini.", 2f);
     }
 
+    private bool IsBlockedByWall(Vector3 playerPos, Vector3 targetCenter)
+    {
+        Vector3 start = playerPos + Vector3.up * 0.9f;
+        Vector3 end = targetCenter + Vector3.up * 0.35f;
+        Vector3 dir = end - start;
+        float dist = dir.magnitude;
+        if (dist <= 0.1f) return false;
+
+        RaycastHit[] hits = Physics.RaycastAll(start, dir / dist, dist, ~(1 << 2), QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < hits.Length; i++)
+        {
+            Collider c = hits[i].collider;
+            if (c == null || IsGoldOwnCollider(c)) continue;
+            if (c.gameObject.name.Contains("Lantai_Gua") || c.gameObject.name == "Lantai") continue;
+            return true;
+        }
+        return false;
+    }
+
     private int FindDiggableGoldIndex(Vector3 p, float range)
     {
         if (_current >= 0 && _current < goldItems.Length && _valid[_current] && !_revealed[_current])
         {
             Vector3 cg = _pos[_current];
             if (Vector2.Distance(new Vector2(p.x, p.z), new Vector2(cg.x, cg.z)) <= range &&
-                Mathf.Abs(p.y - cg.y) <= maxHeightDiff)
+                Mathf.Abs(p.y - cg.y) <= maxHeightDiff &&
+                !IsBlockedByWall(p, cg))
             {
                 return _current;
             }
@@ -1300,7 +1353,7 @@ public class GoldDigManager : MonoBehaviour
             Vector3 g = _pos[i];
             float horiz = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(g.x, g.z));
             float vert = Mathf.Abs(p.y - g.y);
-            if (horiz <= range && vert <= maxHeightDiff && horiz < bestDist)
+            if (horiz <= range && vert <= maxHeightDiff && horiz < bestDist && !IsBlockedByWall(p, g))
             {
                 best = i;
                 bestDist = horiz;
@@ -1423,7 +1476,7 @@ public class GoldDigManager : MonoBehaviour
             Vector3 g = _pos[i];
             float horiz = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(g.x, g.z));
             float vert = Mathf.Abs(p.y - g.y);
-            if (horiz <= range && vert <= maxHeightDiff && horiz < bestDist)
+            if (horiz <= range && vert <= maxHeightDiff && horiz < bestDist && !IsBlockedByWall(p, g))
             {
                 best = i;
                 bestDist = horiz;
@@ -1512,8 +1565,8 @@ public class GoldDigManager : MonoBehaviour
         Vector3 buriedPos = _orig[i] + Vector3.down * buryDepth;
         Vector3 fromPos = g.position;
         Vector3 toPos = Vector3.Lerp(buriedPos, _orig[i], targetProgress);
-        Vector3 fromScale = g.localScale;
-        Vector3 toScale = _scale[i] * Mathf.Lerp(0.45f, 1f, targetProgress);
+        // Pertahankan skala asli selama muncul vertikal agar mesh ber-pivot offset tidak bergeser ke luar lorong
+        g.localScale = _scale[i];
 
         for (float t = 0f; t < 1f; t += Time.deltaTime / Mathf.Max(0.05f, duration))
         {
@@ -1528,11 +1581,10 @@ public class GoldDigManager : MonoBehaviour
                 s = Mathf.SmoothStep(0f, 1f, t);
             }
             g.position = Vector3.LerpUnclamped(fromPos, toPos, s);
-            g.localScale = Vector3.Lerp(fromScale, toScale, Mathf.Clamp01(t));
             yield return null;
         }
         g.position = toPos;
-        g.localScale = toScale;
+        g.localScale = _scale[i];
         _riseCoroutines[i] = null;
     }
 

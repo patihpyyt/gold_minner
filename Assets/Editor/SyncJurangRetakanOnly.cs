@@ -184,6 +184,9 @@ namespace TambangEmas.Editor
             // 5. Pastikan TambangEmas_Menu_System terpasang di scene beserta klip audio bawaan
             EnsureMenuSystem();
 
+            // 6. Kurangi rintangan berlebih di gua agar tidak sesak dan emas lebih mudah dieksplorasi
+            SimplifySceneObstacles();
+
             EditorSceneManager.MarkSceneDirty(activeScene);
             EditorSceneManager.SaveOpenScenes();
             AssetDatabase.SaveAssets();
@@ -435,6 +438,51 @@ namespace TambangEmas.Editor
             EditorUtility.SetDirty(menuMgr);
             EditorUtility.SetDirty(menuGo);
             Debug.Log("[SyncJurang] Ensured TambangEmas_Menu_System with TambangEmasMenuManager in scene.");
+        }
+
+        private static void SimplifySceneObstacles()
+        {
+            string[] redundantObstacles =
+            {
+                "L1_Batu_Reruntuhan_2",
+                "L1_Batu_Reruntuhan_2_ZonaBahaya",
+                "L1_Penyangga_Kayu_2",
+                "L1_Penyangga_Kayu_3",
+                "L2_Batu_Penghalang_Besar_2",
+                "L2_Batu_Penghalang_Besar_2_ZonaBahaya",
+                "L2_Stalagmit_2",
+                "L2_Stalagmit_3",
+                "L2_Penyangga_Kayu_2",
+                "L2_Penyangga_Kayu_3",
+                "L3_Kristal_Gua_5",
+                "L3_Kristal_Gua_5_Light",
+                "L3_Kristal_Gua_6",
+                "L3_Kristal_Gua_6_Light"
+            };
+
+            int disabledCount = 0;
+            for (int i = 0; i < redundantObstacles.Length; i++)
+            {
+                GameObject go = FindObjectInScene(redundantObstacles[i]);
+                if (go != null && go.activeSelf)
+                {
+                    go.SetActive(false);
+                    EditorUtility.SetDirty(go);
+                    disabledCount++;
+                }
+            }
+
+            var gdm = UnityEngine.Object.FindAnyObjectByType<GoldDigManager>();
+            if (gdm != null)
+            {
+                gdm.creatureSpawnCount = 3;
+                gdm.creatureSpawnInterval = 3.0f;
+                gdm.creatureActiveDuration = 3.5f;
+                gdm.randomizeGoldPerLayer = true;
+                EditorUtility.SetDirty(gdm);
+            }
+
+            Debug.Log($"[SyncJurang] Simplified cave obstacles ({disabledCount} secondary objects disabled, creatureSpawnCount=3).");
         }
     }
 }

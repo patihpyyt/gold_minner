@@ -1541,6 +1541,7 @@ MonoBehaviour:
   pointsPerBigGold: 300
   buryDepth: 0.8
   showMound: 1
+  randomizeGoldPerLayer: 1
   maxHearts: 5
   currentHearts: 5
   heartDamagePerHit: 1
@@ -1555,13 +1556,13 @@ MonoBehaviour:
   pitDeathVertDiff: 1.8
   creaturePrefabs: []
   creatureScaleMultiplier: 1.85
-  creatureSpawnCount: 6
+  creatureSpawnCount: 3
   creatureSpreadRadius: 3.8
   creatureMoveSpeed: 2.3
   creatureAttackRange: 1.75
   creatureEmergenceDuration: 0.45
-  creatureActiveDuration: 4.2
-  creatureSpawnInterval: 2.2
+  creatureActiveDuration: 3.5
+  creatureSpawnInterval: 3
 --- !u!1 &268323203
 GameObject:
   m_ObjectHideFlags: 0
@@ -11054,7 +11055,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!1 &327420718524253388
 GameObject:
   m_ObjectHideFlags: 0
@@ -12304,7 +12305,7 @@ Transform:
   m_GameObject: {fileID: 40867351298486050}
   serializedVersion: 2
   m_LocalRotation: {x: -0.15769781, y: 0.7625593, z: -0.26498258, w: 0.56869936}
-  m_LocalPosition: {x: -3.8790205, y: -22.628822, z: 36.12626}
+  m_LocalPosition: {x: -3.8790205, y: -22.62882, z: 36.12626}
   m_LocalScale: {x: 0.319, y: 0.319, z: 0.319}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -14961,7 +14962,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!23 &1426268992935688537
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -20525,7 +20526,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!23 &2985846624811358637
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -21604,7 +21605,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!1 &3336430750923260342
 GameObject:
   m_ObjectHideFlags: 0
@@ -24776,7 +24777,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!1 &4275689319157703271
 GameObject:
   m_ObjectHideFlags: 0
@@ -25339,7 +25340,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!1 &4500329950259654981
 GameObject:
   m_ObjectHideFlags: 0
@@ -26464,7 +26465,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &4804378032391783407
 Transform:
   m_ObjectHideFlags: 0
@@ -34459,7 +34460,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!1 &6854318053400993646
 GameObject:
   m_ObjectHideFlags: 0
@@ -36583,7 +36584,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!23 &7272181834233884905
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -37303,7 +37304,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!64 &7403983470322114895
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -37583,7 +37584,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!64 &7512765805243285064
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -38276,7 +38277,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!23 &7706073337924868053
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -42615,7 +42616,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!64 &8924225035486172030
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -43071,7 +43072,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!64 &8972787364091477162
 MeshCollider:
   m_ObjectHideFlags: 0

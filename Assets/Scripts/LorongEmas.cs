@@ -83,6 +83,9 @@ public class LorongEmas : MonoBehaviour
     public void KunciJalanMasuk()
     {
         if (!kunciSaatMasuk || _sudahTerkunci) return;
+        // Jika mode acak emas per lapisan aktif, jangan mengunci pintu masuk agar pemain bisa keluar mengambil emas di gua utama & kembali ke lift
+        var gdm = FindAnyObjectByType<GoldDigManager>();
+        if (gdm != null && gdm.randomizeGoldPerLayer) return;
         _sudahTerkunci = true;
 
         if (_penutupMasuk == null)
