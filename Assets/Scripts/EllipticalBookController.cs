@@ -253,13 +253,13 @@ namespace TambangEmas
             {
                 GUIStyle promptStyle = new GUIStyle(GUI.skin.box)
                 {
-                    fontSize = 17,
+                    fontSize = 21,
                     fontStyle = FontStyle.Bold,
                     alignment = TextAnchor.MiddleCenter
                 };
                 promptStyle.normal.textColor = new Color(0.75f, 0.94f, 1f);
-                GUI.Box(new Rect(Screen.width * 0.5f - 250f, Screen.height - 140f, 500f, 40f),
-                    "[E] Baca Buku Materi: Elliptical Sentence", promptStyle);
+                GUI.Box(new Rect(Screen.width * 0.5f - 290f, Screen.height - 150f, 580f, 52f),
+                    "[E] Read Study Book: Elliptical Sentence", promptStyle);
             }
         }
 
@@ -274,18 +274,18 @@ namespace TambangEmas
             if (screenPos.z <= 0.1f) return;
 
             float guiY = Screen.height - screenPos.y;
-            float badgeW = 240f;
-            float badgeH = 28f;
+            float badgeW = 290f;
+            float badgeH = 36f;
 
             GUIStyle badgeStyle = new GUIStyle(GUI.skin.box)
             {
-                fontSize = 13,
+                fontSize = 16,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter
             };
             badgeStyle.normal.textColor = new Color(0.70f, 0.92f, 1f);
 
-            string txt = _inRange ? "[E] Buku: Elliptical Sentence" : "Buku Materi (Elliptical Sentence)";
+            string txt = _inRange ? "[E] Book: Elliptical Sentence" : "Study Book (Elliptical Sentence)";
             GUI.Box(new Rect(screenPos.x - badgeW * 0.5f, guiY - badgeH, badgeW, badgeH), txt, badgeStyle);
         }
 
@@ -294,42 +294,42 @@ namespace TambangEmas
             EnsureTextures();
             GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), _backdropTex);
 
-            float panelW = Mathf.Min(920f, Screen.width - 44f);
-            float panelH = Mathf.Min(640f, Screen.height - 44f);
+            float panelW = Mathf.Min(1060f, Screen.width - 36f);
+            float panelH = Mathf.Min(740f, Screen.height - 36f);
             float px = (Screen.width - panelW) * 0.5f;
             float py = (Screen.height - panelH) * 0.5f;
 
             GUI.DrawTexture(new Rect(px, py, panelW, panelH), _panelTex);
-            GUI.DrawTexture(new Rect(px, py, panelW, 56f), _headerTex);
+            GUI.DrawTexture(new Rect(px, py, panelW, 64f), _headerTex);
 
             var titleStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 22,
+                fontSize = 26,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter
             };
             titleStyle.normal.textColor = new Color(1f, 0.88f, 0.35f);
-            GUI.Label(new Rect(px + 16f, py + 8f, panelW - 32f, 40f),
-                "BUKU MATERI BAHASA INGGRIS — ELLIPTICAL SENTENCE", titleStyle);
+            GUI.Label(new Rect(px + 16f, py + 10f, panelW - 32f, 44f),
+                "ENGLISH GRAMMAR BOOK — ELLIPTICAL SENTENCE", titleStyle);
 
             // Tab Navigasi 4 Halaman
             string[] tabTitles =
             {
-                "[1] Pengertian & Aux",
-                "[2] 4 Pola & \"had\"",
-                "[3] Kesalahan Umum",
+                "[1] Overview & Aux",
+                "[2] 4 Patterns & \"had\"",
+                "[3] Common Mistakes",
                 "[4] Correlative Conj."
             };
 
-            float tabAreaX = px + 20f;
-            float tabY = py + 66f;
-            float tabGap = 8f;
-            float tabW = (panelW - 40f - tabGap * 3f) / 4f;
-            float tabH = 34f;
+            float tabAreaX = px + 22f;
+            float tabY = py + 76f;
+            float tabGap = 10f;
+            float tabW = (panelW - 44f - tabGap * 3f) / 4f;
+            float tabH = 40f;
 
             var tabBtnStyle = new GUIStyle(GUI.skin.button)
             {
-                fontSize = 14,
+                fontSize = 17,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter
             };
@@ -352,10 +352,10 @@ namespace TambangEmas
             GUI.backgroundColor = prevBg;
 
             // Area konten dengan ScrollView
-            float contentX = px + 20f;
-            float contentY = tabY + tabH + 10f;
-            float contentW = panelW - 40f;
-            float contentH = panelH - (contentY - py) - 68f;
+            float contentX = px + 22f;
+            float contentY = tabY + tabH + 12f;
+            float contentW = panelW - 44f;
+            float contentH = panelH - (contentY - py) - 76f;
             GUI.DrawTexture(new Rect(contentX, contentY, contentW, contentH), _cardTex);
 
             float innerW = contentW - 36f;
@@ -377,10 +377,10 @@ namespace TambangEmas
             GUI.EndScrollView();
 
             // Footer navigasi & tutup
-            float footerY = py + panelH - 52f;
+            float footerY = py + panelH - 58f;
             var navBtnStyle = new GUIStyle(GUI.skin.button)
             {
-                fontSize = 15,
+                fontSize = 18,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter
             };
@@ -390,21 +390,21 @@ namespace TambangEmas
             GUI.backgroundColor = new Color(0.22f, 0.28f, 0.38f, 1f);
             navBtnStyle.normal.textColor = Color.white;
             navBtnStyle.hover.textColor = new Color(1f, 0.90f, 0.40f);
-            if (GUI.Button(new Rect(px + 20f, footerY, 150f, 38f), "< Sebelumnya", navBtnStyle))
+            if (GUI.Button(new Rect(px + 22f, footerY, 175f, 44f), "< Previous", navBtnStyle))
             {
                 SwitchPage((_currentPage - 1 + TotalPages) % TotalPages);
             }
 
             var pageLblStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 14,
+                fontSize = 17,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter
             };
             pageLblStyle.normal.textColor = new Color(0.86f, 0.92f, 0.98f);
-            GUI.Label(new Rect(px + 180f, footerY, 120f, 38f), $"Hal {_currentPage + 1} / {TotalPages}", pageLblStyle);
+            GUI.Label(new Rect(px + 205f, footerY, 130f, 44f), $"Page {_currentPage + 1} / {TotalPages}", pageLblStyle);
 
-            if (GUI.Button(new Rect(px + 310f, footerY, 150f, 38f), "Berikutnya >", navBtnStyle))
+            if (GUI.Button(new Rect(px + 345f, footerY, 175f, 44f), "Next >", navBtnStyle))
             {
                 SwitchPage((_currentPage + 1) % TotalPages);
             }
@@ -412,7 +412,7 @@ namespace TambangEmas
             GUI.backgroundColor = new Color(0.92f, 0.70f, 0.18f, 1f);
             navBtnStyle.normal.textColor = new Color(0.08f, 0.08f, 0.08f);
             navBtnStyle.hover.textColor = Color.black;
-            if (GUI.Button(new Rect(px + panelW - 250f, footerY, 230f, 38f), "Selesai Baca / Tutup [E]", navBtnStyle))
+            if (GUI.Button(new Rect(px + panelW - 282f, footerY, 260f, 44f), "Finish Reading / Close [E]", navBtnStyle))
             {
                 SetPanelOpen(false);
             }
@@ -423,32 +423,32 @@ namespace TambangEmas
         {
             switch (_currentPage)
             {
-                case 0: return 460f;
-                case 1: return 455f;
-                case 2: return 380f;
-                case 3: return 430f;
-                default: return 420f;
+                case 0: return 560f;
+                case 1: return 550f;
+                case 2: return 460f;
+                case 3: return 520f;
+                default: return 500f;
             }
         }
 
         private void DrawPage1OverviewAndAux(float w)
         {
-            float y = 6f;
-            y = DrawSectionTitle(0f, y, w, "Rangkuman Materi Singkat — Apa Itu Elliptical Sentence?");
-            y = DrawParagraph(0f, y, w, 46f,
-                "<b>Elliptical sentence</b> adalah kalimat yang menghilangkan kata yang diulang karena maknanya sudah jelas dari konteks. Hasilnya lebih singkat dan terdengar natural.");
+            float y = 8f;
+            y = DrawSectionTitle(0f, y, w, "Quick Summary — What Is an Elliptical Sentence?");
+            y = DrawParagraph(0f, y, w, 54f,
+                "An <b>elliptical sentence</b> omits repeated words whose meaning is already clear from context, making the sentence shorter and more natural.");
 
-            y = DrawHighlightBox(0f, y, w, 54f, new Color(0.18f, 0.26f, 0.36f, 1f),
-                "<b>Sebelum:</b>  Rina likes coffee, and Andi likes coffee too.\n" +
-                "<b>Sesudah:</b>  Rina likes coffee, and <color=#FFD95A>Andi does too</color>.");
+            y = DrawHighlightBox(0f, y, w, 66f, new Color(0.18f, 0.26f, 0.36f, 1f),
+                "<b>Before:</b>  Rina likes coffee, and Andi likes coffee too.\n" +
+                "<b>After:</b>   Rina likes coffee, and <color=#FFD95A>Andi does too</color>.");
 
-            y += 8f;
-            y = DrawSectionTitle(0f, y, w, "Konsep Kunci: Auxiliary");
-            y = DrawParagraph(0f, y, w, 42f,
-                "Di klausa kedua, kata kerja utama dan objeknya dibuang. Yang tersisa hanya <b>auxiliary</b> (kata kerja bantu) yang disesuaikan dengan klausa pertama.");
+            y += 10f;
+            y = DrawSectionTitle(0f, y, w, "Key Concept: Auxiliary Verbs");
+            y = DrawParagraph(0f, y, w, 50f,
+                "In the second clause, the main verb and object are omitted. Only the <b>auxiliary</b> (helping verb) matching the first clause remains.");
 
             float[] cols = { w * 0.34f, w * 0.24f, w * 0.42f };
-            y = DrawTableHeader(0f, y, cols, new[] { "Klausa Pertama", "Auxiliary", "Contoh" });
+            y = DrawTableHeader(0f, y, cols, new[] { "First Clause", "Auxiliary", "Example" });
             string[][] rows =
             {
                 new[] { "Present (I/you/we/they)", "do", "I study -> they do too." },
@@ -459,96 +459,96 @@ namespace TambangEmas
                 new[] { "Perfect (have + V3)", "have / has / had", "She has finished -> I have too." }
             };
             for (int i = 0; i < rows.Length; i++)
-                y = DrawTableRow(0f, y, 32f, cols, rows[i], i % 2 == 0);
+                y = DrawTableRow(0f, y, 40f, cols, rows[i], i % 2 == 0);
         }
 
         private void DrawPage2FourPatternsAndHad(float w)
         {
-            float y = 6f;
-            y = DrawSectionTitle(0f, y, w, "4 Pola Utama");
+            float y = 8f;
+            y = DrawSectionTitle(0f, y, w, "4 Core Elliptical Patterns");
 
             float[] cols = { w * 0.12f, w * 0.14f, w * 0.30f, w * 0.44f };
-            y = DrawTableHeader(0f, y, cols, new[] { "Pola", "Dipakai untuk", "Struktur", "Contoh" });
+            y = DrawTableHeader(0f, y, cols, new[] { "Pattern", "Used For", "Structure", "Example" });
             string[][] rows =
             {
-                new[] { "too", "Positif", "Subject + Aux + too", "I like pizza, and my sister does too." },
-                new[] { "so", "Positif", "So + Aux + Subject", "I like football, so does my brother." },
-                new[] { "either", "Negatif", "Subject + Aux (negatif) + either", "I don't eat meat, and she doesn't either." },
-                new[] { "neither", "Negatif", "Neither + Aux + Subject", "I don't like football, and neither does my brother." }
+                new[] { "too", "Positive", "Subject + Aux + too", "I like pizza, and my sister does too." },
+                new[] { "so", "Positive", "So + Aux + Subject", "I like football, so does my brother." },
+                new[] { "either", "Negative", "Subject + Aux (neg.) + either", "I don't eat meat, and she doesn't either." },
+                new[] { "neither", "Negative", "Neither + Aux + Subject", "I don't like football, and neither does my brother." }
             };
             for (int i = 0; i < rows.Length; i++)
-                y = DrawTableRow(0f, y, 40f, cols, rows[i], i % 2 == 0);
-
-            y += 8f;
-            y = DrawHighlightBox(0f, y, w, 46f, new Color(0.28f, 0.22f, 0.08f, 1f),
-                "<color=#FFD95A><b>Aturan Emas:</b></color> Kalimat positif pakai <b>too</b> atau <b>so</b>; kalimat negatif pakai <b>either</b> atau <b>neither</b>. Jangan dicampur!");
+                y = DrawTableRow(0f, y, 48f, cols, rows[i], i % 2 == 0);
 
             y += 10f;
-            y = DrawSectionTitle(0f, y, w, "Hati-Hati dengan \"had\"");
-            y = DrawHighlightBox(0f, y, w, 66f, new Color(0.18f, 0.25f, 0.35f, 1f),
-                "• <b>had + V3 (auxiliary)</b> -> ulang <b>had</b>.  Contoh: <i>He had eaten, and they <color=#88FF99>had too</color>.</i>\n" +
-                "• <b>had = makan/memiliki (kata kerja utama)</b> -> pakai <b>did</b>.  Contoh: <i>Nina had breakfast, and Lani <color=#88FF99>did too</color>.</i>");
+            y = DrawHighlightBox(0f, y, w, 56f, new Color(0.28f, 0.22f, 0.08f, 1f),
+                "<color=#FFD95A><b>Golden Rule:</b></color> Positive clauses use <b>too</b> or <b>so</b>; negative clauses use <b>either</b> or <b>neither</b>. Never mix them!");
+
+            y += 12f;
+            y = DrawSectionTitle(0f, y, w, "Watch Out for \"had\"");
+            y = DrawHighlightBox(0f, y, w, 78f, new Color(0.18f, 0.25f, 0.35f, 1f),
+                "• <b>had + V3 (auxiliary)</b> -> repeat <b>had</b>.  Example: <i>He had eaten, and they <color=#88FF99>had too</color>.</i>\n" +
+                "• <b>had = ate/owned (main verb)</b> -> use <b>did</b>.  Example: <i>Nina had breakfast, and Lani <color=#88FF99>did too</color>.</i>");
         }
 
         private void DrawPage3CommonMistakes(float w)
         {
-            float y = 6f;
-            y = DrawSectionTitle(0f, y, w, "Kesalahan Umum yang Sering Terjadi");
-            y = DrawParagraph(0f, y, w, 34f,
-                "Perhatikan perbandingan kalimat yang salah dan yang benar agar tidak keliru saat menjawab soal:");
+            float y = 8f;
+            y = DrawSectionTitle(0f, y, w, "Common Mistakes to Avoid");
+            y = DrawParagraph(0f, y, w, 42f,
+                "Compare incorrect and correct sentences carefully before answering the gold quizzes:");
 
             float[] cols = { w * 0.22f, w * 0.39f, w * 0.39f };
-            y = DrawTableHeader(0f, y, cols, new[] { "Jenis Kesalahan", "Salah", "Benar" });
+            y = DrawTableHeader(0f, y, cols, new[] { "Mistake Type", "Incorrect", "Correct" });
             string[][] rows =
             {
-                new[] { "Tanpa auxiliary", "<color=#FF8888>I study English, and she study too.</color>", "<color=#88FF99>I study English, and she does too.</color>" },
-                new[] { "Negatif + too", "<color=#FF8888>I don't eat meat, and he doesn't too.</color>", "<color=#88FF99>I don't eat meat, and he doesn't either.</color>" },
-                new[] { "Modal salah", "<color=#FF8888>She can swim, and I do too.</color>", "<color=#88FF99>She can swim, and I can too.</color>" },
-                new[] { "do / does tertukar", "<color=#FF8888>My dad cooks, and I does too.</color>", "<color=#88FF99>My dad cooks, and I do too.</color>" },
-                new[] { "had salah", "<color=#FF8888>Nina had breakfast, and Lani had too.</color>", "<color=#88FF99>Nina had breakfast, and Lani did too.</color>" }
+                new[] { "Missing auxiliary", "<color=#FF8888>I study English, and she study too.</color>", "<color=#88FF99>I study English, and she does too.</color>" },
+                new[] { "Negative + too", "<color=#FF8888>I don't eat meat, and he doesn't too.</color>", "<color=#88FF99>I don't eat meat, and he doesn't either.</color>" },
+                new[] { "Wrong modal aux", "<color=#FF8888>She can swim, and I do too.</color>", "<color=#88FF99>She can swim, and I can too.</color>" },
+                new[] { "do / does mixed", "<color=#FF8888>My dad cooks, and I does too.</color>", "<color=#88FF99>My dad cooks, and I do too.</color>" },
+                new[] { "had mistake", "<color=#FF8888>Nina had breakfast, and Lani had too.</color>", "<color=#88FF99>Nina had breakfast, and Lani did too.</color>" }
             };
             for (int i = 0; i < rows.Length; i++)
-                y = DrawTableRow(0f, y, 48f, cols, rows[i], i % 2 == 0);
+                y = DrawTableRow(0f, y, 56f, cols, rows[i], i % 2 == 0);
         }
 
         private void DrawPage4CorrelativeConjunctions(float w)
         {
-            float y = 6f;
+            float y = 8f;
             y = DrawSectionTitle(0f, y, w, "Correlative Conjunctions");
-            y = DrawParagraph(0f, y, w, 46f,
-                "Kata sambung berpasangan. Untuk <b>Either…or</b>, <b>Neither…nor</b>, dan <b>Not only…but also</b>, kata kerja mengikuti <b>subjek yang paling dekat</b>.");
+            y = DrawParagraph(0f, y, w, 54f,
+                "Paired conjunctions. For <b>Either…or</b>, <b>Neither…nor</b>, and <b>Not only…but also</b>, the verb agrees with the <b>nearest subject</b>.");
 
             float[] cols = { w * 0.22f, w * 0.20f, w * 0.24f, w * 0.34f };
-            y = DrawTableHeader(0f, y, cols, new[] { "Pasangan", "Arti", "Pola", "Contoh" });
+            y = DrawTableHeader(0f, y, cols, new[] { "Pair", "Meaning", "Pattern", "Example" });
             string[][] rows =
             {
-                new[] { "Both … and", "keduanya", "Both A and B + plural verb", "Both Rani and Dika are in the library." },
-                new[] { "Either … or", "salah satu dari dua", "Either A or B", "Either Budi or Sinta is leading the discussion." },
-                new[] { "Neither … nor", "tidak keduanya", "Neither A nor B", "Neither Andi nor Maya was late." },
-                new[] { "Not only … but also", "bukan hanya … tetapi juga", "Not only A but also B", "Not only Dewi but also her friends are joining the club." }
+                new[] { "Both … and", "both A & B", "Both A and B + plural verb", "Both Rani and Dika are in the library." },
+                new[] { "Either … or", "one of two", "Either A or B", "Either Budi or Sinta is leading the discussion." },
+                new[] { "Neither … nor", "neither one", "Neither A nor B", "Neither Andi nor Maya was late." },
+                new[] { "Not only … but also", "both emphasized", "Not only A but also B", "Not only Dewi but also her friends are joining the club." }
             };
             for (int i = 0; i < rows.Length; i++)
-                y = DrawTableRow(0f, y, 52f, cols, rows[i], i % 2 == 0);
+                y = DrawTableRow(0f, y, 60f, cols, rows[i], i % 2 == 0);
 
-            y += 10f;
-            y = DrawHighlightBox(0f, y, w, 46f, new Color(0.32f, 0.14f, 0.14f, 1f),
-                "<color=#FFD95A><b>Ingat:</b></color> Jangan tambah <b>\"not\"</b> pada <b>neither…nor</b>, karena sudah bermakna negatif.");
+            y += 12f;
+            y = DrawHighlightBox(0f, y, w, 56f, new Color(0.32f, 0.14f, 0.14f, 1f),
+                "<color=#FFD95A><b>Remember:</b></color> Never add <b>\"not\"</b> with <b>neither…nor</b>, because it is already negative in meaning.");
         }
 
         private float DrawSectionTitle(float x, float y, float w, string title)
         {
-            var st = new GUIStyle(GUI.skin.label) { fontSize = 17, fontStyle = FontStyle.Bold };
+            var st = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold };
             st.normal.textColor = new Color(0.55f, 0.92f, 1f);
-            GUI.Label(new Rect(x, y, w, 26f), title, st);
-            return y + 28f;
+            GUI.Label(new Rect(x, y, w, 30f), title, st);
+            return y + 34f;
         }
 
         private float DrawParagraph(float x, float y, float w, float h, string text)
         {
-            var st = new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true, richText = true };
+            var st = new GUIStyle(GUI.skin.label) { fontSize = 17, wordWrap = true, richText = true };
             st.normal.textColor = new Color(0.95f, 0.97f, 1f);
             GUI.Label(new Rect(x, y, w, h), text, st);
-            return y + h + 4f;
+            return y + h + 6f;
         }
 
         private float DrawHighlightBox(float x, float y, float w, float h, Color bg, string text)
@@ -558,28 +558,28 @@ namespace TambangEmas
             GUI.DrawTexture(new Rect(x, y, w, h), Texture2D.whiteTexture);
             GUI.color = prev;
 
-            var st = new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true, richText = true };
+            var st = new GUIStyle(GUI.skin.label) { fontSize = 17, wordWrap = true, richText = true };
             st.normal.textColor = Color.white;
-            GUI.Label(new Rect(x + 12f, y + 8f, w - 24f, h - 14f), text, st);
-            return y + h + 4f;
+            GUI.Label(new Rect(x + 14f, y + 10f, w - 28f, h - 18f), text, st);
+            return y + h + 6f;
         }
 
         private float DrawTableHeader(float x, float y, float[] colWidths, string[] headers)
         {
             float totalW = 0f;
             foreach (float cw in colWidths) totalW += cw;
-            GUI.DrawTexture(new Rect(x, y, totalW, 30f), _headerTex);
+            GUI.DrawTexture(new Rect(x, y, totalW, 34f), _headerTex);
 
-            var st = new GUIStyle(GUI.skin.label) { fontSize = 14, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
+            var st = new GUIStyle(GUI.skin.label) { fontSize = 17, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
             st.normal.textColor = new Color(1f, 0.88f, 0.35f);
 
             float cx = x;
             for (int i = 0; i < headers.Length; i++)
             {
-                GUI.Label(new Rect(cx + 8f, y + 2f, colWidths[i] - 12f, 26f), headers[i], st);
+                GUI.Label(new Rect(cx + 10f, y + 2f, colWidths[i] - 14f, 30f), headers[i], st);
                 cx += colWidths[i];
             }
-            return y + 32f;
+            return y + 36f;
         }
 
         private float DrawTableRow(float x, float y, float h, float[] colWidths, string[] cells, bool odd)
@@ -590,7 +590,7 @@ namespace TambangEmas
 
             var st = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 13,
+                fontSize = 16,
                 wordWrap = true,
                 richText = true,
                 alignment = TextAnchor.MiddleLeft
@@ -600,10 +600,10 @@ namespace TambangEmas
             float cx = x;
             for (int i = 0; i < cells.Length; i++)
             {
-                GUI.Label(new Rect(cx + 8f, y + 2f, colWidths[i] - 12f, h - 4f), cells[i], st);
+                GUI.Label(new Rect(cx + 10f, y + 2f, colWidths[i] - 14f, h - 4f), cells[i], st);
                 cx += colWidths[i];
             }
-            return y + h + 2f;
+            return y + h + 3f;
         }
 
         public static GameObject CreateBookVisual(string objName, Vector3 surfacePos, Transform parent,

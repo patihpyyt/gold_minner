@@ -17,12 +17,21 @@ namespace TambangEmas
     public class UndergroundCreatureAnim : MonoBehaviour
     {
         public UndergroundCreatureKind kind;
-        public string displayName = "Hewan Bawah Tanah";
+        public string displayName = "Underground Creature";
 
-        // Referensi animasi bersama
+        // Referensi animasi & combat bersama
         public Transform head;
         public Transform bodyRoot;
         public bool isEmerging;
+        public int maxHp = 2;
+        public int hp = 2;
+        public bool isDying;
+        public float hitStunTimer;
+        public GameObject pairedMound;
+
+        private Renderer[] _renderers;
+        private MaterialPropertyBlock _flashBlock;
+        private float _flashTimer;
 
         // Kalajengking
         public Transform[] tailSegments;
@@ -59,9 +68,51 @@ namespace TambangEmas
             _attackTimer = 0.45f;
         }
 
+        public void TriggerHitStun(float stunSeconds)
+        {
+            hitStunTimer = Mathf.Max(hitStunTimer, stunSeconds);
+            _flashTimer = 0.24f;
+            _isMoving = false;
+            ApplyHitFlash(true);
+        }
+
+        private void ApplyHitFlash(bool active)
+        {
+            if (_renderers == null || _renderers.Length == 0)
+                _renderers = GetComponentsInChildren<Renderer>(true);
+            if (_flashBlock == null)
+                _flashBlock = new MaterialPropertyBlock();
+
+            for (int i = 0; i < _renderers.Length; i++)
+            {
+                if (_renderers[i] == null) continue;
+                if (active)
+                {
+                    Color hitCol = new Color(1f, 0.28f, 0.12f, 1f);
+                    _flashBlock.SetColor("_BaseColor", hitCol);
+                    _flashBlock.SetColor("_Color", hitCol);
+                    _renderers[i].SetPropertyBlock(_flashBlock);
+                }
+                else
+                {
+                    _renderers[i].SetPropertyBlock(null);
+                }
+            }
+        }
+
         private void Update()
         {
             float dt = Time.deltaTime;
+            if (_flashTimer > 0f)
+            {
+                _flashTimer = Mathf.Max(0f, _flashTimer - dt);
+                if (_flashTimer <= 0f) ApplyHitFlash(false);
+            }
+            if (hitStunTimer > 0f)
+                hitStunTimer = Mathf.Max(0f, hitStunTimer - dt);
+
+            if (isDying) return;
+
             _animTime += dt * (_isMoving ? 9.5f : 3.2f);
             if (_attackTimer > 0f)
                 _attackTimer = Mathf.Max(0f, _attackTimer - dt);
@@ -252,7 +303,7 @@ namespace TambangEmas
             var root = new GameObject("Kalajengking_Gua");
             var anim = root.AddComponent<UndergroundCreatureAnim>();
             anim.kind = UndergroundCreatureKind.Scorpion;
-            anim.displayName = "Kalajengking Gua";
+            anim.displayName = "Cave Scorpion";
 
             var bodyRoot = new GameObject("BodyRoot").transform;
             bodyRoot.SetParent(root.transform, false);
@@ -332,7 +383,7 @@ namespace TambangEmas
             var root = new GameObject("Ular_Viper_Tanah");
             var anim = root.AddComponent<UndergroundCreatureAnim>();
             anim.kind = UndergroundCreatureKind.Snake;
-            anim.displayName = "Ular Viper Tanah";
+            anim.displayName = "Pit Viper";
 
             var scaleMain = MakeMat(new Color(0.18f, 0.28f, 0.11f), 0.55f);
             var scaleBand = MakeMat(new Color(0.45f, 0.34f, 0.10f), 0.45f);
@@ -391,7 +442,7 @@ namespace TambangEmas
             var root = new GameObject("Labalaba_Gua");
             var anim = root.AddComponent<UndergroundCreatureAnim>();
             anim.kind = UndergroundCreatureKind.Spider;
-            anim.displayName = "Laba-laba Gua";
+            anim.displayName = "Cave Spider";
 
             var bodyRoot = new GameObject("BodyRoot").transform;
             bodyRoot.SetParent(root.transform, false);

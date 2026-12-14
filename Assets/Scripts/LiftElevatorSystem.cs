@@ -43,10 +43,10 @@ namespace TambangEmas
         public float[] floorOffsets = new float[] { 0.0f, -8.21f, -16.22f, -24.25f };
         public string[] floorNames = new string[]
         {
-            "Permukaan",
-            "Dasar Awal (L1)",
-            "Lapisan Tengah (L2)",
-            "Paling Bawah (L3)"
+            "Surface",
+            "Layer 1 (Upper Mine)",
+            "Layer 2 (Middle Mine)",
+            "Layer 3 (Deepest Mine)"
         };
 
         [Header("Kecepatan & Jarak Interaksi")]
@@ -122,11 +122,15 @@ namespace TambangEmas
             {
                 stations = new LeverStation[]
                 {
-                    CreateStation("Permukaan", 0, "Tuas_Lift_PosAtas", "Handle_PosAtas"),
-                    CreateStation("Lantai 1", 1, "Tuas_Lift_L1", "Handle_L1"),
-                    CreateStation("Lantai 2", 2, "Tuas_Lift_L2", "Handle_L2"),
-                    CreateStation("Lantai 3", 3, "Tuas_Lift_L3", "Handle_L3")
+                    CreateStation("Surface", 0, "Tuas_Lift_PosAtas", "Handle_PosAtas"),
+                    CreateStation("Layer 1", 1, "Tuas_Lift_L1", "Handle_L1"),
+                    CreateStation("Layer 2", 2, "Tuas_Lift_L2", "Handle_L2"),
+                    CreateStation("Layer 3", 3, "Tuas_Lift_L3", "Handle_L3")
                 };
+            }
+            if (floorNames != null && floorNames.Length > 0 && floorNames[0] == "Permukaan")
+            {
+                floorNames = new[] { "Surface", "Layer 1 (Upper Mine)", "Layer 2 (Middle Mine)", "Layer 3 (Deepest Mine)" };
             }
         }
 
@@ -287,7 +291,7 @@ namespace TambangEmas
         {
             IsAnyPanelOpen = false;
             _player = FindFirstObjectByType<PlayerMinerController>();
-            ShowHud("Pintu lift tertutup. Dekati tuas merah dan tekan [E] untuk membuka.", 4.5f);
+            ShowHud("Elevator door closed. Approach the red lever and press [E] to open.", 4.5f);
         }
 
         private void OnDestroy()
@@ -420,7 +424,7 @@ namespace TambangEmas
             {
                 _requireExitBeforeAutoRide = false;
                 StartMoveToFloor(st.floorIndex);
-                ShowHud($"Memanggil lift ke {floorNames[st.floorIndex]}...", 2.5f);
+                ShowHud($"Calling elevator to {floorNames[st.floorIndex]}...", 2.5f);
                 return;
             }
 
@@ -429,7 +433,7 @@ namespace TambangEmas
             {
                 _state = ElevatorState.OpeningDoors;
                 _requireExitBeforeAutoRide = false;
-                ShowHud("Tuas ditarik! Pintu lift terbuka — masuk ke dalam lift untuk memilih lantai.", 3.5f);
+                ShowHud("Lever pulled! Elevator door opening — step inside to choose a floor.", 3.5f);
             }
             else if (_state == ElevatorState.IdleOpenWaiting)
             {
@@ -439,7 +443,7 @@ namespace TambangEmas
                 }
                 else
                 {
-                    ShowHud("Pintu sudah terbuka — masuk ke kabin lift untuk memilih lantai tujuan.", 2.5f);
+                    ShowHud("Door is already open — step inside the cabin to select a floor.", 2.5f);
                 }
             }
         }
@@ -499,7 +503,7 @@ namespace TambangEmas
                         _doorOpenness = 0f;
                         _state = ElevatorState.Moving;
                         string destName = floorNames[_targetFloor];
-                        ShowHud($"Lift bergerak menuju {destName}...", 3.0f);
+                        ShowHud($"Elevator moving to {destName}...", 3.0f);
                     }
                     break;
 
@@ -527,7 +531,7 @@ namespace TambangEmas
                         _requireExitBeforeAutoRide = riderInside;
                         _state = ElevatorState.OpeningDoors;
 
-                        ShowHud($"Tiba di {floorNames[_currentFloor]}. Masuk lagi / tekan [E] di dalam lift untuk memilih lantai.", 4.0f);
+                        ShowHud($"Arrived at {floorNames[_currentFloor]}. Re-enter or press [E] inside the lift to choose a floor.", 4.0f);
                     }
                     break;
             }
@@ -575,7 +579,7 @@ namespace TambangEmas
             if (floorIdx == _currentFloor)
             {
                 SetFloorPanelOpen(false, true);
-                ShowHud($"Lift sudah berada di {floorNames[_currentFloor]}.", 2.5f);
+                ShowHud($"Elevator is already at {floorNames[_currentFloor]}.", 2.5f);
                 return;
             }
             SetFloorPanelOpen(false, false);
@@ -680,32 +684,32 @@ namespace TambangEmas
 
             GUIStyle pillStyle = new GUIStyle(GUI.skin.box)
             {
-                fontSize = 16,
+                fontSize = 19,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter
             };
             pillStyle.normal.textColor = new Color(1f, 0.95f, 0.78f);
 
             // Indikator lantai di pojok kiri atas
-            GUI.Box(new Rect(18, 18, 290, 36), $"Lift: {floorNames[_currentFloor]}", pillStyle);
+            GUI.Box(new Rect(18, 14, 370, 42), $"Elevator: {floorNames[_currentFloor]}", pillStyle);
 
             // Prompt interaktif [E] dekat tuas atau di dalam lift
             LeverStation near = GetNearestLever();
             if (near != null && _state != ElevatorState.Moving && _state != ElevatorState.ClosingDoorsToMove)
             {
                 string actText = _currentFloor != near.floorIndex
-                    ? $"[E] Panggil Lift ke {near.label}"
-                    : (_state == ElevatorState.IdleClosed ? "[E] Tarik Tuas Merah (Buka Lift)" : "[E] Pintu Terbuka — Masuk Kabin");
-                GUI.Box(new Rect(Screen.width * 0.5f - 200f, Screen.height - 95f, 400f, 40f), actText, pillStyle);
+                    ? $"[E] Call Elevator to {near.label}"
+                    : (_state == ElevatorState.IdleClosed ? "[E] Pull Red Lever (Open Elevator)" : "[E] Door Open — Enter Cabin");
+                GUI.Box(new Rect(Screen.width * 0.5f - 290f, Screen.height - 96f, 580f, 48f), actText, pillStyle);
             }
             else if (_state == ElevatorState.IdleOpenWaiting && IsPlayerInsideCabin() && _requireExitBeforeAutoRide)
             {
-                GUI.Box(new Rect(Screen.width * 0.5f - 250f, Screen.height - 95f, 500f, 40f),
-                    "[E] Buka Panel Pilih Lantai (atau keluar dari lift)", pillStyle);
+                GUI.Box(new Rect(Screen.width * 0.5f - 310f, Screen.height - 96f, 620f, 48f),
+                    "[E] Open Floor Select Panel (or step out of lift)", pillStyle);
             }
             else if (_hudMessageTimer > 0f && !string.IsNullOrEmpty(_hudMessage))
             {
-                GUI.Box(new Rect(Screen.width * 0.5f - 280f, Screen.height - 95f, 560f, 40f), _hudMessage, pillStyle);
+                GUI.Box(new Rect(Screen.width * 0.5f - 340f, Screen.height - 96f, 680f, 48f), _hudMessage, pillStyle);
             }
         }
 
@@ -714,49 +718,49 @@ namespace TambangEmas
             EnsurePanelTextures();
             GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), _panelBackdropTex);
 
-            float panelW = Mathf.Min(500f, Screen.width - 48f);
-            float panelH = 420f;
+            float panelW = Mathf.Min(640f, Screen.width - 40f);
+            float panelH = Mathf.Min(520f, Screen.height - 40f);
             float px = (Screen.width - panelW) * 0.5f;
             float py = (Screen.height - panelH) * 0.5f;
 
             GUI.DrawTexture(new Rect(px, py, panelW, panelH), _panelBgTex);
-            GUI.DrawTexture(new Rect(px, py, panelW, 54f), _panelHeaderTex);
+            GUI.DrawTexture(new Rect(px, py, panelW, 64f), _panelHeaderTex);
 
             var titleStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 20,
+                fontSize = 24,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter
             };
             titleStyle.normal.textColor = new Color(1f, 0.85f, 0.25f);
-            GUI.Label(new Rect(px + 12f, py + 7f, panelW - 24f, 40f),
-                "PANEL LIFT — PILIH LANTAI TUJUAN", titleStyle);
+            GUI.Label(new Rect(px + 12f, py + 10f, panelW - 24f, 44f),
+                "ELEVATOR PANEL — SELECT DESTINATION FLOOR", titleStyle);
 
             var subStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 15,
+                fontSize = 18,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter
             };
             subStyle.normal.textColor = new Color(0.85f, 0.93f, 1f);
-            GUI.Label(new Rect(px + 16f, py + 64f, panelW - 32f, 26f),
-                $"Posisi Saat Ini: {floorNames[_currentFloor]}", subStyle);
+            GUI.Label(new Rect(px + 16f, py + 76f, panelW - 32f, 32f),
+                $"Current Position: {floorNames[_currentFloor]}", subStyle);
 
             string[] floorDescriptions =
             {
-                "[1]  Permukaan (L0) — Pos Mandor, Kantor & Bengkel",
-                "[2]  Lapisan 1 (L1) — Tambang Atas (-8 m)",
-                "[3]  Lapisan 2 (L2) — Tambang Tengah (-16 m)",
-                "[4]  Lapisan 3 (L3) — Tambang Bawah (-24 m)"
+                "[1]  Surface (L0) — Foreman Post, Office & Workshop",
+                "[2]  Layer 1 (L1) — Upper Mine (-8 m)",
+                "[3]  Layer 2 (L2) — Middle Mine (-16 m)",
+                "[4]  Layer 3 (L3) — Deepest Mine (-24 m)"
             };
 
             var btnStyle = new GUIStyle(GUI.skin.button)
             {
-                fontSize = 15,
+                fontSize = 18,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleLeft
             };
-            btnStyle.padding = new RectOffset(16, 16, 6, 6);
+            btnStyle.padding = new RectOffset(18, 18, 6, 6);
             btnStyle.normal.background = Texture2D.whiteTexture;
             btnStyle.hover.background = Texture2D.whiteTexture;
 
@@ -764,10 +768,10 @@ namespace TambangEmas
             int count = Mathf.Min(floorOffsets.Length, floorNames.Length);
             for (int i = 0; i < count; i++)
             {
-                float rowY = py + 102f + i * 58f;
+                float rowY = py + 120f + i * 68f;
                 bool isCurrent = (i == _currentFloor);
                 string label = i < floorDescriptions.Length ? floorDescriptions[i] : $"[{i + 1}]  {floorNames[i]}";
-                if (isCurrent) label += "  (Di Sini)";
+                if (isCurrent) label += "  (Current)";
 
                 GUI.backgroundColor = isCurrent
                     ? new Color(0.24f, 0.45f, 0.30f, 1f)
@@ -775,7 +779,7 @@ namespace TambangEmas
                 btnStyle.normal.textColor = isCurrent ? new Color(0.82f, 1f, 0.85f) : Color.white;
                 btnStyle.hover.textColor = new Color(1f, 0.90f, 0.35f);
 
-                if (GUI.Button(new Rect(px + 24f, rowY, panelW - 48f, 46f), label, btnStyle))
+                if (GUI.Button(new Rect(px + 28f, rowY, panelW - 56f, 56f), label, btnStyle))
                 {
                     SelectFloorFromPanel(i);
                 }
@@ -783,16 +787,16 @@ namespace TambangEmas
 
             var hintStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 13,
+                fontSize = 16,
                 alignment = TextAnchor.MiddleCenter
             };
             hintStyle.normal.textColor = new Color(0.82f, 0.86f, 0.92f);
-            GUI.Label(new Rect(px + 16f, py + 340f, panelW - 32f, 22f),
-                "Klik tombol lantai atau tekan angka [1]–[4] di keyboard", hintStyle);
+            GUI.Label(new Rect(px + 16f, py + panelH - 108f, panelW - 32f, 28f),
+                "Click a floor button or press keys [1]–[4] on your keyboard", hintStyle);
 
             var cancelStyle = new GUIStyle(GUI.skin.button)
             {
-                fontSize = 15,
+                fontSize = 18,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter
             };
@@ -802,7 +806,7 @@ namespace TambangEmas
             cancelStyle.hover.textColor = new Color(1f, 0.92f, 0.55f);
 
             GUI.backgroundColor = new Color(0.45f, 0.22f, 0.22f, 1f);
-            if (GUI.Button(new Rect(px + (panelW - 220f) * 0.5f, py + 368f, 220f, 38f), "Tutup / Batal [E / Esc]", cancelStyle))
+            if (GUI.Button(new Rect(px + (panelW - 280f) * 0.5f, py + panelH - 68f, 280f, 46f), "Close / Cancel [E / Esc]", cancelStyle))
             {
                 SetFloorPanelOpen(false, true);
             }

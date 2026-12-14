@@ -17,12 +17,12 @@ public class GoldDigManager : MonoBehaviour
     [Header("Permintaan Bos (urutan sama dengan emas)")]
     public string[] bossRequests = new string[]
     {
-        "Bos: \"Sebelum emas pertama muncul, jawab dulu!\"",
-        "Bos: \"Bagus! Satu lagi di Lapisan 1.\"",
-        "Bos: \"Turun ke Lapisan 2. Awas, kalajengking!\"",
-        "Bos: \"Masih di Lapisan 2, cari urat emas kedua.\"",
-        "Bos: \"Lapisan 3! Hati-hati, jebakannya lebih licik.\"",
-        "Bos: \"INI YANG TERBESAR! Jawab benar untuk membukanya!\""
+        "Boss: \"Before the first gold appears, answer first!\"",
+        "Boss: \"Nice! One more gold spot in Layer 1.\"",
+        "Boss: \"Head down to Layer 2. Watch out for scorpions!\"",
+        "Boss: \"Still in Layer 2, find the second gold vein.\"",
+        "Boss: \"Layer 3! Stay sharp, traps are trickier here.\"",
+        "Boss: \"THIS IS THE BIGGEST ONE! Answer right to claim it!\""
     };
 
     [Header("Menggali & Mengambil Emas")]
@@ -80,6 +80,11 @@ public class GoldDigManager : MonoBehaviour
     public float creatureEmergenceDuration = 0.45f;
     public float creatureActiveDuration = 3.5f;
     public float creatureSpawnInterval = 3.0f;
+
+    [Header("Serang & Bunuh Hewan Pakai Beliung")]
+    public int creatureHitsToKill = 2;
+    public float creatureHitRange = 3.05f;
+    public int pointsPerCreatureKill = 25;
 
     private Transform _player, _cam;
     private TambangEmas.PlayerMinerController _pmc;
@@ -176,51 +181,51 @@ public class GoldDigManager : MonoBehaviour
     {
         new GoldQuizQuestion
         {
-            bossPrompt = "Bos: \"Sebelum emas pertama muncul, jawab dulu!\"",
+            bossPrompt = "Boss: \"Before the first gold appears, answer first!\"",
             questionText = "The miner takes a pickaxe from the hut, and the foreman ___ too.",
             options = new[] { "A. do", "B. does", "C. did", "D. is" },
             correctIndex = 1,
-            explanation = "Kunci: B. Kalimat pertama present tense dan subjek \"the foreman\" (he/she/it), jadi auxiliary-nya does."
+            explanation = "Answer: B. The first clause is present tense with singular subject \"the foreman\" (he/she/it), so the auxiliary is does."
         },
         new GoldQuizQuestion
         {
-            bossPrompt = "Bos: \"Bagus! Satu lagi di Lapisan 1.\"",
+            bossPrompt = "Boss: \"Nice! One more gold spot in Layer 1.\"",
             questionText = "I don't like snakes, and my partner ___ either.",
             options = new[] { "A. doesn't", "B. don't", "C. didn't", "D. isn't" },
             correctIndex = 0,
-            explanation = "Kunci: A. Kalimat pertama negatif, jadi pakai either. Subjek \"my partner\" memakai doesn't."
+            explanation = "Answer: A. The first clause is negative, so use either. Singular subject \"my partner\" takes doesn't."
         },
         new GoldQuizQuestion
         {
-            bossPrompt = "Bos: \"Turun ke Lapisan 2. Awas, kalajengking!\"",
+            bossPrompt = "Boss: \"Head down to Layer 2. Watch out for scorpions!\"",
             questionText = "The scorpion can sting, and the snake ___ too.",
             options = new[] { "A. does", "B. can", "C. is", "D. did" },
             correctIndex = 1,
-            explanation = "Kunci: B. Modal cukup diulang (can), bukan diganti do/does."
+            explanation = "Answer: B. Repeat the modal verb (can) rather than replacing it with do/does."
         },
         new GoldQuizQuestion
         {
-            bossPrompt = "Bos: \"Masih di Lapisan 2, cari urat emas kedua.\"",
+            bossPrompt = "Boss: \"Still in Layer 2, find the second gold vein.\"",
             questionText = "\"I can't see any gold here.\"  ->  \"Neither ___ I.\"",
             options = new[] { "A. do", "B. can", "C. am", "D. did" },
             correctIndex = 1,
-            explanation = "Kunci: B. Pola Neither + auxiliary + subject, dan auxiliary mengikuti modal di kalimat pertama (can't -> can)."
+            explanation = "Answer: B. Pattern is Neither + auxiliary + subject, matching the modal from the first clause (can't -> can)."
         },
         new GoldQuizQuestion
         {
-            bossPrompt = "Bos: \"Lapisan 3! Hati-hati, jebakannya lebih licik.\"",
+            bossPrompt = "Boss: \"Layer 3! Stay sharp, traps are trickier here.\"",
             questionText = "The foreman had lunch in the office, and the miners ___ too.",
             options = new[] { "A. had", "B. did", "C. do", "D. have" },
             correctIndex = 1,
-            explanation = "Kunci: B. \"had lunch\" berarti makan siang, jadi had adalah main verb (bukan auxiliary), maka diganti did."
+            explanation = "Answer: B. \"had lunch\" means ate lunch, so had is a past main verb (not auxiliary) and must be replaced with did."
         },
         new GoldQuizQuestion
         {
-            bossPrompt = "Bos: \"INI YANG TERBESAR! Jawab benar untuk membukanya!\"",
+            bossPrompt = "Boss: \"THIS IS THE BIGGEST ONE! Answer right to claim it!\"",
             questionText = "Not only the snakes but also the scorpion ___ dangerous in this cave.",
             options = new[] { "A. are", "B. is", "C. were", "D. be" },
             correctIndex = 1,
-            explanation = "Kunci: B. Pada not only ... but also, kata kerja mengikuti subjek terdekat, yaitu \"the scorpion\" (singular), jadi is."
+            explanation = "Answer: B. With \"not only ... but also\", the verb agrees with the nearest subject, \"the scorpion\" (singular), so use is."
         }
     };
 
@@ -383,9 +388,22 @@ public class GoldDigManager : MonoBehaviour
 
         SkipInvalid();
 
+        if (bossRequests == null || bossRequests.Length == 0 || bossRequests[0].StartsWith("Bos:"))
+        {
+            bossRequests = new string[]
+            {
+                "Boss: \"Before the first gold appears, answer first!\"",
+                "Boss: \"Nice! One more gold spot in Layer 1.\"",
+                "Boss: \"Head down to Layer 2. Watch out for scorpions!\"",
+                "Boss: \"Still in Layer 2, find the second gold vein.\"",
+                "Boss: \"Layer 3! Stay sharp, traps are trickier here.\"",
+                "Boss: \"THIS IS THE BIGGEST ONE! Answer right to claim it!\""
+            };
+        }
+
         if (!HasPickaxe())
         {
-            Say("Ambil dulu alat gali (Beliung) di Pos Mandor Gubuk!", 4.5f);
+            Say("Pick up the mining tool (Pickaxe) at the Foreman Hut first!", 4.5f);
         }
     }
 
@@ -612,7 +630,7 @@ public class GoldDigManager : MonoBehaviour
 
     public void NotifyPickaxeCollected()
     {
-        Say("Beliung diambil! Naik lift ke bawah tanah & tekan [F] untuk menggali emas.", 4.5f);
+        Say("Pickaxe acquired! Take the elevator underground & press [F] to dig for gold.", 4.5f);
     }
 
     private void ResolveWorkshopExchangePoint()
@@ -906,17 +924,17 @@ public class GoldDigManager : MonoBehaviour
                 if (_carriedGoldCount > 0)
                     ExchangeGoldAtWorkshop();
                 else if (!_missionCompleted)
-                    Say("Belum ada emas di tas! Gali & ambil emas dulu, lalu tukarkan di sini.", 2.5f);
+                    Say("No gold in bag yet! Dig & collect gold first, then exchange it here.", 2.5f);
                 return;
             }
         }
 
-        if (_done) return;
+        if (_done && _activeCreatures.Count == 0) return;
         if (kb.fKey.wasPressedThisFrame && !_swinging)
         {
             if (!HasPickaxe())
             {
-                Say("Ambil dulu alat gali (Beliung) di Pos Mandor Gubuk!", 2.5f);
+                Say("Pick up the mining tool (Pickaxe) at the Foreman Hut first!", 2.5f);
                 return;
             }
             StartCoroutine(Swing());
@@ -961,7 +979,7 @@ public class GoldDigManager : MonoBehaviour
             if (Vector3.Distance(_player.position, spot.position) <= crackNoticeRange)
             {
                 _spotNotified[i] = true;
-                Say("LUBANG RETAKAN BESAR & DALAM! Jangan jatuh ke lubang, awas hewan tanah!", 3.2f);
+                Say("DEEP CHASM AHEAD! Don't fall into the pit, watch out for cave creatures!", 3.2f);
             }
         }
     }
@@ -981,7 +999,7 @@ public class GoldDigManager : MonoBehaviour
                 _dead = true;
                 if (_spawnLoopCoroutine != null) StopCoroutine(_spawnLoopCoroutine);
                 RemoveAllCreatures();
-                Say("MASUK KE LUBANG RETAKAN DALAM! Karakter langsung mati.", 6f);
+                Say("FELL INTO A DEEP CHASM! Character died instantly.", 6f);
                 return;
             }
         }
@@ -1012,7 +1030,7 @@ public class GoldDigManager : MonoBehaviour
                 _layerSpawnedCount[layer]++;
                 if (_layerSpawnedCount[layer] == 1)
                 {
-                    Say($"Awas! Hewan bawah tanah muncul di Lapisan {layer + 1} sebelum lorong!", 2.8f);
+                    Say($"Watch out! Underground creature emerging in Layer {layer + 1} before the tunnel!", 2.8f);
                 }
                 StartCoroutine(EmergeSingleCreature(groundPos, layer, floorY, seed));
             }
@@ -1089,11 +1107,17 @@ public class GoldDigManager : MonoBehaviour
         _activeCreatures.Add(creature);
 
         var anim = creature.GetComponent<TambangEmas.UndergroundCreatureAnim>();
-        if (anim != null) anim.isEmerging = true;
+        if (anim != null)
+        {
+            anim.isEmerging = true;
+            anim.maxHp = Mathf.Max(1, creatureHitsToKill);
+            anim.hp = anim.maxHp;
+            anim.pairedMound = mound;
+        }
 
         float emergeDur = Mathf.Max(0.25f, creatureEmergenceDuration);
         float elapsed = 0f;
-        while (elapsed < emergeDur && creature != null && !_dead && _activePreTunnelLayer == layer)
+        while (elapsed < emergeDur && creature != null && !_dead && _activePreTunnelLayer == layer && (anim == null || !anim.isDying))
         {
             elapsed += Time.deltaTime;
             float t = Mathf.Clamp01(elapsed / emergeDur);
@@ -1103,17 +1127,19 @@ public class GoldDigManager : MonoBehaviour
             yield return null;
         }
 
+        if (anim != null && anim.isDying) yield break;
         if (creature != null) creature.transform.position = surfacePos;
         if (anim != null) anim.isEmerging = false;
 
         float activeDur = Mathf.Max(creatureActiveDuration, 6.2f);
         float life = 0f;
-        while (life < activeDur && creature != null && !_dead && _activePreTunnelLayer == layer)
+        while (life < activeDur && creature != null && !_dead && _activePreTunnelLayer == layer && (anim == null || !anim.isDying))
         {
             life += Time.deltaTime;
             yield return null;
         }
 
+        if (anim != null && anim.isDying) yield break;
         if (anim != null) anim.isEmerging = true;
         if (creature != null)
         {
@@ -1160,7 +1186,7 @@ public class GoldDigManager : MonoBehaviour
             if (c == null) { _activeCreatures.RemoveAt(i); continue; }
 
             var anim = c.GetComponent<TambangEmas.UndergroundCreatureAnim>();
-            if (anim != null && anim.isEmerging) continue;
+            if (anim != null && (anim.isEmerging || anim.isDying || anim.hitStunTimer > 0f)) continue;
 
             Vector3 curPos = c.transform.position;
             Vector3 playerFlat = new Vector3(_player.position.x, curPos.y, _player.position.z);
@@ -1199,7 +1225,7 @@ public class GoldDigManager : MonoBehaviour
                 if (Time.time >= _nextAttackTime)
                 {
                     if (anim != null) anim.TriggerAttack();
-                    attackerName = anim != null ? anim.displayName : "Hewan bawah tanah";
+                    attackerName = anim != null ? anim.displayName : "Underground creature";
                 }
             }
         }
@@ -1211,19 +1237,19 @@ public class GoldDigManager : MonoBehaviour
         }
     }
 
-    private void DamagePlayerHearts(int amount, string attackerName = "Hewan bawah tanah")
+    private void DamagePlayerHearts(int amount, string attackerName = "Underground creature")
     {
         if (_dead) return;
         currentHearts = Mathf.Max(0, currentHearts - amount);
-        string healTip = currentHearts > 0 && currentHearts <= 2 ? " | Cari Medkit di Kantor Proyek!" : "";
-        Say($"Diserang {attackerName}! Hati berkurang ({currentHearts}/{maxHearts}){healTip}", 2.4f);
+        string healTip = currentHearts > 0 && currentHearts <= 2 ? " | Find a Medkit at the Project Office!" : "";
+        Say($"Attacked by {attackerName}! Hearts left: ({currentHearts}/{maxHearts}){healTip}", 2.4f);
 
         if (currentHearts <= 0)
         {
             _dead = true;
             if (_spawnLoopCoroutine != null) StopCoroutine(_spawnLoopCoroutine);
             RemoveAllCreatures();
-            Say("SEMUA HATI HABIS! Karakter tumbang.", 6f);
+            Say("OUT OF HEALTH! Character knocked out.", 6f);
         }
     }
 
@@ -1236,7 +1262,7 @@ public class GoldDigManager : MonoBehaviour
     {
         if (_dead || amount <= 0 || currentHearts >= maxHearts) return false;
         currentHearts = Mathf.Min(maxHearts, currentHearts + amount);
-        Say($"Medkit digunakan! Nyawa bertambah +{amount} ({currentHearts}/{maxHearts})", 3f);
+        Say($"Medkit used! Health restored +{amount} ({currentHearts}/{maxHearts})", 3f);
         return true;
     }
 
@@ -1244,8 +1270,11 @@ public class GoldDigManager : MonoBehaviour
     private IEnumerator Swing()
     {
         _swinging = true;
-        int preTarget = FindDiggableGoldIndex(_player.position, Mathf.Max(digRange, 2.8f));
-        Transform targetTf = (preTarget >= 0 && preTarget < goldItems.Length) ? goldItems[preTarget] : null;
+        int preCreature = FindHittableCreatureIndex(_player.position, Mathf.Max(digRange, creatureHitRange));
+        int preTarget = preCreature < 0 ? FindDiggableGoldIndex(_player.position, Mathf.Max(digRange, 2.8f)) : -1;
+        Transform targetTf = (preCreature >= 0 && preCreature < _activeCreatures.Count && _activeCreatures[preCreature] != null)
+            ? _activeCreatures[preCreature].transform
+            : ((preTarget >= 0 && preTarget < goldItems.Length) ? goldItems[preTarget] : null);
         if (_pmc != null) _pmc.PlayMiningDig(targetTf, 0.77f);
 
         // 1. Ancang-ancang menarik beliung ke atas belakang
@@ -1271,11 +1300,22 @@ public class GoldDigManager : MonoBehaviour
         if (pickaxeHolder != null) pickaxeHolder.swingAngle = b;
     }
 
-    // ---------- Logika gali ----------
+    // ---------- Logika gali & pukul hewan pakai beliung ----------
     private void Hit()
     {
-        if (_done || _dead) return;
+        if (_dead) return;
         Vector3 p = _player.position;
+
+        int creatureIdx = FindHittableCreatureIndex(p, Mathf.Max(digRange, creatureHitRange));
+        if (creatureIdx >= 0)
+        {
+            GameObject c = _activeCreatures[creatureIdx];
+            Vector3 creatureHitPos = c != null ? (c.transform.position + Vector3.up * 0.32f) : (p + _player.forward * 1.1f);
+            DamageOrKillCreature(creatureIdx, creatureHitPos);
+            return;
+        }
+
+        if (_done) return;
         float effectiveRange = Mathf.Max(digRange, 2.8f);
 
         int target = FindDiggableGoldIndex(p, effectiveRange);
@@ -1299,7 +1339,7 @@ public class GoldDigManager : MonoBehaviour
                 float partial = Mathf.Lerp(0.35f, 0.78f, Mathf.Clamp01((_itemHits[target] - 1f) / Mathf.Max(1f, need - 1f)));
                 SetGoldVisible(target, true);
                 StartRise(target, partial, 0.28f, false);
-                Say("Emas mulai terlihat! Terus gali! (" + _itemHits[target] + "/" + need + ")", 2f);
+                Say("Gold is appearing! Keep digging! (" + _itemHits[target] + "/" + need + ")", 2f);
             }
             return;
         }
@@ -1308,9 +1348,183 @@ public class GoldDigManager : MonoBehaviour
         float horiz = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(g.x, g.z));
         float vert = Mathf.Abs(p.y - g.y);
         if (horiz <= hintRange && vert <= maxHeightDiff)
-            Say("Tanah terasa padat, sepertinya ada sesuatu di dekat sini...", 2f);
+            Say("The ground feels solid—something is buried close by...", 2f);
         else
-            Say("Tidak ada emas di titik ini.", 2f);
+            Say("No gold at this spot.", 2f);
+    }
+
+    private int FindHittableCreatureIndex(Vector3 p, float range)
+    {
+        int best = -1;
+        float bestScore = float.MaxValue;
+        Vector3 fwd = _player != null ? _player.forward : Vector3.forward;
+        fwd.y = 0f;
+        if (fwd.sqrMagnitude < 0.001f) fwd = Vector3.forward;
+        fwd.Normalize();
+
+        for (int i = 0; i < _activeCreatures.Count; i++)
+        {
+            GameObject c = _activeCreatures[i];
+            if (c == null) continue;
+            var anim = c.GetComponent<TambangEmas.UndergroundCreatureAnim>();
+            if (anim != null && anim.isDying) continue;
+
+            Vector3 cp = c.transform.position;
+            float horiz = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(cp.x, cp.z));
+            float vert = Mathf.Abs(p.y - cp.y);
+            if (horiz > range || vert > maxHeightDiff) continue;
+
+            Vector3 toC = new Vector3(cp.x - p.x, 0f, cp.z - p.z);
+            float dot = toC.sqrMagnitude > 0.001f ? Vector3.Dot(fwd, toC.normalized) : 1f;
+            // Jika di depan pemain atau sangat dekat (< 2.0m), prioritaskan
+            if (horiz > 2.0f && dot < -0.25f) continue;
+
+            float score = horiz - Mathf.Max(0f, dot) * 0.45f;
+            if (score < bestScore)
+            {
+                bestScore = score;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    private void DamageOrKillCreature(int index, Vector3 hitPoint)
+    {
+        if (index < 0 || index >= _activeCreatures.Count) return;
+        GameObject creature = _activeCreatures[index];
+        if (creature == null) return;
+
+        var anim = creature.GetComponent<TambangEmas.UndergroundCreatureAnim>();
+        string cName = anim != null ? anim.displayName : "Underground Creature";
+        int mask = ~(1 << 2);
+
+        if (anim == null)
+        {
+            anim = creature.AddComponent<TambangEmas.UndergroundCreatureAnim>();
+            anim.displayName = cName;
+            anim.maxHp = Mathf.Max(1, creatureHitsToKill);
+            anim.hp = anim.maxHp;
+        }
+
+        anim.hp = Mathf.Max(0, anim.hp - 1);
+        if (anim.hp > 0)
+        {
+            anim.TriggerHitStun(1.05f);
+
+            // Dorong mundur sedikit ke tanah yang valid saat terkena hantaman beliung
+            Vector3 pushDir = creature.transform.position - _player.position;
+            pushDir.y = 0f;
+            if (pushDir.sqrMagnitude > 0.001f)
+            {
+                Vector3 pushed = creature.transform.position + pushDir.normalized * 0.85f;
+                if (Physics.Raycast(pushed + Vector3.up * 1.4f, Vector3.down, out RaycastHit gHit, 2.8f, mask, QueryTriggerInteraction.Ignore) &&
+                    Mathf.Abs(gHit.point.y - creature.transform.position.y) <= 0.35f)
+                {
+                    creature.transform.position = gHit.point;
+                }
+            }
+
+            StartCoroutine(SpawnCombatSparks(hitPoint, false));
+            Say($"Struck {cName}! ({anim.maxHp - anim.hp}/{anim.maxHp}) — Strike again [F]!", 2.2f);
+        }
+        else
+        {
+            anim.isDying = true;
+            anim.TriggerHitStun(2.0f);
+            GameObject mound = anim.pairedMound;
+            _activeCreatures.RemoveAt(index);
+            if (mound != null) _activeMounds.Remove(mound);
+
+            _scorePoints += pointsPerCreatureKill;
+            StartCoroutine(SpawnCombatSparks(hitPoint, true));
+            StartCoroutine(PlayCreatureDeathEffect(creature, mound));
+            Say($"Killed {cName} with Pickaxe! (+{pointsPerCreatureKill} Pts)", 3.0f);
+        }
+    }
+
+    private IEnumerator PlayCreatureDeathEffect(GameObject creature, GameObject mound)
+    {
+        if (creature == null) yield break;
+
+        Vector3 startPos = creature.transform.position;
+        Vector3 startScale = creature.transform.localScale;
+        Quaternion startRot = creature.transform.rotation;
+        Quaternion flipRot = startRot * Quaternion.Euler(0f, 90f, 175f);
+        Vector3 moundScale = mound != null ? mound.transform.localScale : Vector3.one;
+
+        float dur = 0.52f;
+        for (float t = 0f; t < dur; t += Time.deltaTime)
+        {
+            float u = Mathf.Clamp01(t / dur);
+            if (creature != null)
+            {
+                float arcY = Mathf.Sin(u * Mathf.PI) * 0.42f - u * 0.25f;
+                creature.transform.position = startPos + Vector3.up * arcY;
+                creature.transform.rotation = Quaternion.Slerp(startRot, flipRot, Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, u * 1.4f)));
+                creature.transform.localScale = startScale * Mathf.Lerp(1f, 0.05f, u * u);
+            }
+            if (mound != null)
+            {
+                mound.transform.localScale = moundScale * Mathf.Lerp(1f, 0.02f, u);
+            }
+            yield return null;
+        }
+
+        if (creature != null) Destroy(creature);
+        if (mound != null) Destroy(mound);
+    }
+
+    private IEnumerator SpawnCombatSparks(Vector3 origin, bool isKill)
+    {
+        Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+        var sparkMat = new Material(sh);
+        Color col = isKill ? new Color(1f, 0.35f, 0.10f) : new Color(1f, 0.72f, 0.16f);
+        sparkMat.color = col;
+        if (sparkMat.HasProperty("_BaseColor")) sparkMat.SetColor("_BaseColor", col);
+        sparkMat.EnableKeyword("_EMISSION");
+        if (sparkMat.HasProperty("_EmissionColor")) sparkMat.SetColor("_EmissionColor", col * 2.0f);
+
+        int count = isKill ? 18 : 10;
+        var parts = new Transform[count];
+        var vels = new Vector3[count];
+        var baseScales = new Vector3[count];
+
+        for (int k = 0; k < count; k++)
+        {
+            var go = GameObject.CreatePrimitive(k % 2 == 0 ? PrimitiveType.Sphere : PrimitiveType.Cube);
+            var c = go.GetComponent<Collider>();
+            if (c != null) Destroy(c);
+            go.transform.position = origin + new Vector3(Random.Range(-0.18f, 0.18f), 0.10f, Random.Range(-0.18f, 0.18f));
+            float sz = isKill ? Random.Range(0.07f, 0.14f) : Random.Range(0.05f, 0.10f);
+            baseScales[k] = Vector3.one * sz;
+            go.transform.localScale = baseScales[k];
+            go.GetComponent<Renderer>().sharedMaterial = sparkMat;
+
+            float ang = Random.Range(0f, Mathf.PI * 2f);
+            float spd = Random.Range(1.6f, isKill ? 4.4f : 3.0f);
+            vels[k] = new Vector3(Mathf.Cos(ang) * spd, Random.Range(2.2f, isKill ? 5.0f : 3.6f), Mathf.Sin(ang) * spd);
+            parts[k] = go.transform;
+        }
+
+        float dur = 0.45f;
+        for (float t = 0f; t < dur; t += Time.deltaTime)
+        {
+            float n = t / dur;
+            for (int k = 0; k < count; k++)
+            {
+                if (parts[k] == null) continue;
+                vels[k].y -= 12f * Time.deltaTime;
+                parts[k].position += vels[k] * Time.deltaTime;
+                parts[k].Rotate(240f * Time.deltaTime, 200f * Time.deltaTime, 0f);
+                parts[k].localScale = baseScales[k] * Mathf.Clamp01(1f - n * n);
+            }
+            yield return null;
+        }
+
+        for (int k = 0; k < count; k++)
+            if (parts[k] != null) Destroy(parts[k].gameObject);
+        Destroy(sparkMat);
     }
 
     private bool IsBlockedByWall(Vector3 playerPos, Vector3 targetCenter)
@@ -1376,11 +1590,11 @@ public class GoldDigManager : MonoBehaviour
         _hits = 0;
         if (i == goldItems.Length - 1)
         {
-            Say("EMAS TERBESAR MUNCUL! Dekati dan tekan [E] untuk menjawab soal & mengambilnya!", 4f);
+            Say("LARGEST GOLD UNEARTHED! Approach and press [E] to answer the quiz & collect it!", 4f);
         }
         else
         {
-            Say("EMAS MUNCUL! Dekati dan tekan [E] untuk menjawab soal & mengambil emas!", 3.5f);
+            Say("GOLD UNEARTHED! Approach and press [E] to answer the quiz & collect gold!", 3.5f);
         }
     }
 
@@ -1426,7 +1640,7 @@ public class GoldDigManager : MonoBehaviour
         if (kb.escapeKey.wasPressedThisFrame)
         {
             CloseQuizPanel();
-            Say("Soal ditutup sementara. Tekan [E] di dekat emas untuk menjawab lagi.", 2.5f);
+            Say("Quiz paused. Press [E] near the gold to answer again.", 2.5f);
             return;
         }
 
@@ -1506,11 +1720,11 @@ public class GoldDigManager : MonoBehaviour
 
         if (_done)
         {
-            Say($"Semua {_totalValidGold} emas sudah diambil! Kembali ke permukaan & tukarkan di Tempat Kerja Bengkel Tambang!", 5f);
+            Say($"All {_totalValidGold} gold nuggets collected! Return to the surface & exchange at the Mine Workshop!", 5f);
         }
         else
         {
-            Say($"Emas diambil! (+{pts} poin | Tas: {_carriedGoldCount} emas). Tukarkan di Bengkel Tambang!", 3.5f);
+            Say($"Gold collected! (+{pts} pts | Bag: {_carriedGoldCount} gold). Exchange at Mine Workshop!", 3.5f);
         }
         TambangEmas.TambangEmasMenuManager.Instance?.SaveCurrentProgress();
     }
@@ -1544,11 +1758,11 @@ public class GoldDigManager : MonoBehaviour
         if (_deliveredGoldCount >= _totalValidGold)
         {
             _missionCompleted = true;
-            Say($"MISI BOS SELESAI! Semua {_totalValidGold} emas ditukarkan! Total Poin: {_scorePoints}", 7f);
+            Say($"BOSS MISSION COMPLETE! All {_totalValidGold} gold nuggets exchanged! Final Score: {_scorePoints}", 7f);
         }
         else
         {
-            Say($"Berhasil menukarkan {count} emas (+{pts} Poin)! Total: {_scorePoints} Poin | Ditukar: {_deliveredGoldCount}/{_totalValidGold}", 4f);
+            Say($"Exchanged {count} gold (+{pts} Pts)! Total: {_scorePoints} Pts | Delivered: {_deliveredGoldCount}/{_totalValidGold}", 4f);
         }
         TambangEmas.TambangEmasMenuManager.Instance?.SaveCurrentProgress();
     }
@@ -1681,92 +1895,92 @@ public class GoldDigManager : MonoBehaviour
         }
         if (TambangEmas.BossNpcController.IsAnyPanelOpen || TambangEmas.LiftElevatorSystem.IsAnyPanelOpen || TambangEmas.EllipticalBookController.IsAnyPanelOpen) return;
 
-        // Ikon Hati di Pojok Kiri Atas
-        float heartSize = 28f;
-        float gap = 6f;
-        float panelW = maxHearts * (heartSize + gap) + 18f;
-        GUI.Box(new Rect(20, 56, panelW, 42), "");
+        // Ikon Hati di Pojok Kiri Atas (Diperbesar)
+        float heartSize = 36f;
+        float gap = 8f;
+        float panelW = maxHearts * (heartSize + gap) + 22f;
+        GUI.Box(new Rect(18, 62, panelW, 50), "");
         for (int h = 0; h < maxHearts; h++)
         {
             Texture2D tex = (h < currentHearts) ? _heartFullTex : _heartEmptyTex;
             if (tex != null)
-                GUI.DrawTexture(new Rect(28 + h * (heartSize + gap), 63, heartSize, heartSize), tex);
+                GUI.DrawTexture(new Rect(28 + h * (heartSize + gap), 69, heartSize, heartSize), tex);
         }
 
-        var statusStyle = new GUIStyle(GUI.skin.box) { fontSize = 15, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
+        var statusStyle = new GUIStyle(GUI.skin.box) { fontSize = 18, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
         statusStyle.normal.textColor = new Color(1f, 0.92f, 0.55f);
-        statusStyle.padding = new RectOffset(10, 10, 4, 4);
-        string toolStatus = HasPickaxe() ? "Beliung: Siap" : "Beliung: Di Pos Mandor Gubuk";
-        GUI.Box(new Rect(20, 104, 340, 52),
-            $"Poin: {_scorePoints}   |   Tas: {_carriedGoldCount} Emas   |   Ditukar: {_deliveredGoldCount}/{_totalValidGold}\n{toolStatus}",
+        statusStyle.padding = new RectOffset(12, 12, 6, 6);
+        string toolStatus = HasPickaxe() ? "Pickaxe: Ready" : "Pickaxe: At Foreman Hut";
+        GUI.Box(new Rect(18, 118, 430, 64),
+            $"Score: {_scorePoints}   |   Bag: {_carriedGoldCount} Gold   |   Delivered: {_deliveredGoldCount}/{_totalValidGold}\n{toolStatus}",
             statusStyle);
 
-        var big = new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, wordWrap = true };
-        var mid = new GUIStyle(GUI.skin.label) { fontSize = 18, wordWrap = true };
+        var big = new GUIStyle(GUI.skin.label) { fontSize = 25, fontStyle = FontStyle.Bold, wordWrap = true };
+        var mid = new GUIStyle(GUI.skin.label) { fontSize = 20, wordWrap = true };
         big.normal.textColor = new Color(1f, 0.85f, 0.2f);
         mid.normal.textColor = Color.white;
 
-        float w = 470f, x = Screen.width - w - 20f;
-        GUI.Box(new Rect(x, 20, w, 245), "");
+        float w = 560f, x = Screen.width - w - 20f;
+        GUI.Box(new Rect(x, 16, w, 290), "");
 
         if (_dead)
         {
-            GUI.Label(new Rect(x + 12, 30, w - 24, 210), "KARAKTER TUMBANG!\n" + (_msg != "" ? _msg : "Semua hati habis."), big);
+            GUI.Label(new Rect(x + 14, 28, w - 28, 250), "CHARACTER KNOCKED OUT!\n" + (_msg != "" ? _msg : "Out of health."), big);
         }
         else if (_missionCompleted)
         {
-            GUI.Label(new Rect(x + 12, 30, w - 24, 40), "MISI BOS SELESAI!", big);
-            GUI.Label(new Rect(x + 12, 74, w - 24, 160),
-                $"Semua {_totalValidGold} emas berhasil diambil dan ditukarkan di Tempat Kerja Bengkel Tambang!\n\nTotal Poin Akhir: {_scorePoints}",
+            GUI.Label(new Rect(x + 14, 26, w - 28, 42), "BOSS MISSION COMPLETE!", big);
+            GUI.Label(new Rect(x + 14, 74, w - 28, 200),
+                $"All {_totalValidGold} gold nuggets have been collected and exchanged at the Mine Workshop!\n\nFinal Score: {_scorePoints}",
                 mid);
         }
         else if (!HasPickaxe())
         {
-            GUI.Label(new Rect(x + 12, 28, w - 24, 30), "MISI BOS   (Persiapan)", big);
-            GUI.Label(new Rect(x + 12, 62, w - 24, 70),
-                "Bos: Ambil dulu alat gali (Beliung) di Pos Mandor Gubuk sebelum menambang!", mid);
+            GUI.Label(new Rect(x + 14, 24, w - 28, 36), "BOSS MISSION   (Prep)", big);
+            GUI.Label(new Rect(x + 14, 66, w - 28, 82),
+                "Boss: Pick up the mining tool (Pickaxe) at the Foreman Hut before mining!", mid);
 
             Vector3 targetPos = _pickaxePickup != null ? _pickaxePickup.PickupWorldCenter : new Vector3(6.25f, 1.0f, 5.05f);
             float horiz = Vector2.Distance(new Vector2(_player.position.x, _player.position.z), new Vector2(targetPos.x, targetPos.z));
             string hint = horiz <= 2.5f
-                ? "DI DEKATMU! Tekan [E] untuk mengambil Beliung."
-                : $"Menuju Pos Mandor Gubuk ({horiz:0} m).";
-            GUI.Label(new Rect(x + 12, 134, w - 100, 60), hint, mid);
-            GUI.Label(new Rect(x + 12, 204, w - 24, 30), "Langkah 1: Ambil Beliung [E]", mid);
-            DrawCompassArrow(targetPos - _player.position, x, w, 165);
+                ? "RIGHT HERE! Press [E] to pick up the Pickaxe."
+                : $"Head to the Foreman Hut ({horiz:0} m).";
+            GUI.Label(new Rect(x + 14, 156, w - 108, 72), hint, mid);
+            GUI.Label(new Rect(x + 14, 244, w - 28, 34), "Step 1: Pick Up Pickaxe [E]", mid);
+            DrawCompassArrow(targetPos - _player.position, x, w, 192);
         }
         else if (_done)
         {
-            GUI.Label(new Rect(x + 12, 28, w - 24, 30),
-                $"MISI BOS   Ditukar {_deliveredGoldCount}/{_totalValidGold}  |  Poin {_scorePoints}", big);
-            GUI.Label(new Rect(x + 12, 62, w - 24, 70),
-                $"Bos: Semua emas sudah kamu ambil ({_carriedGoldCount} di tas)! Tukarkan di Tempat Kerja Bengkel Tambang.", mid);
+            GUI.Label(new Rect(x + 14, 24, w - 28, 36),
+                $"BOSS MISSION   Delivered {_deliveredGoldCount}/{_totalValidGold}  |  Score {_scorePoints}", big);
+            GUI.Label(new Rect(x + 14, 66, w - 28, 82),
+                $"Boss: You collected all gold ({_carriedGoldCount} in bag)! Exchange them at the Mine Workshop.", mid);
 
             if (!IsPlayerOnSurface())
             {
-                GUI.Label(new Rect(x + 12, 134, w - 100, 60), "Naik kembali ke Permukaan menggunakan Lift.", mid);
+                GUI.Label(new Rect(x + 14, 156, w - 108, 72), "Ride the Elevator back up to the Surface.", mid);
             }
             else if (IsPlayerNearWorkshop())
             {
-                GUI.Label(new Rect(x + 12, 134, w - 100, 60), "DI BENGKEL! Tekan [E] untuk menukarkan emas.", mid);
-                DrawCompassArrow(_workshopExchangePoint - _player.position, x, w, 165);
+                GUI.Label(new Rect(x + 14, 156, w - 108, 72), "AT WORKSHOP! Press [E] to exchange gold.", mid);
+                DrawCompassArrow(_workshopExchangePoint - _player.position, x, w, 192);
             }
             else
             {
                 float horiz = Vector2.Distance(new Vector2(_player.position.x, _player.position.z), new Vector2(_workshopExchangePoint.x, _workshopExchangePoint.z));
-                GUI.Label(new Rect(x + 12, 134, w - 100, 60), $"Menuju Tempat Kerja Bengkel Tambang ({horiz:0} m).", mid);
-                DrawCompassArrow(_workshopExchangePoint - _player.position, x, w, 165);
+                GUI.Label(new Rect(x + 14, 156, w - 108, 72), $"Head to the Mine Workshop ({horiz:0} m).", mid);
+                DrawCompassArrow(_workshopExchangePoint - _player.position, x, w, 192);
             }
-            GUI.Label(new Rect(x + 12, 204, w - 24, 30), "Tukarkan di Bengkel [E]", mid);
+            GUI.Label(new Rect(x + 14, 244, w - 28, 34), "Exchange at Workshop [E]", mid);
         }
         else
         {
             int targetIdx = GetNearestRemainingGoldOnPlayerLayer(_player.position);
             int layer = targetIdx / 2 + 1;
-            GUI.Label(new Rect(x + 12, 28, w - 24, 30),
-                $"MISI BOS   Ditukar {_deliveredGoldCount}/{_totalValidGold}  |  Tas {_carriedGoldCount}", big);
+            GUI.Label(new Rect(x + 14, 24, w - 28, 36),
+                $"BOSS MISSION   Delivered {_deliveredGoldCount}/{_totalValidGold}  |  Bag {_carriedGoldCount}", big);
             string req = (targetIdx < bossRequests.Length) ? bossRequests[targetIdx] : "";
-            GUI.Label(new Rect(x + 12, 62, w - 24, 70), req, mid);
+            GUI.Label(new Rect(x + 14, 66, w - 28, 82), req, mid);
 
             Vector3 p = _player.position, g = _pos[targetIdx];
             float horiz = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(g.x, g.z));
@@ -1778,30 +1992,30 @@ public class GoldDigManager : MonoBehaviour
             string hint;
 
             if (onAnyCollectible)
-                hint = "EMAS SUDAH MUNCUL! Tekan [E] untuk mengambil emas.";
+                hint = "GOLD UNEARTHED! Press [E] to collect gold.";
             else if (_revealed[targetIdx] && !_collected[targetIdx])
-                hint = sameLayer ? $"Emas sudah muncul! Dekati ({horiz:0} m) & tekan [E]." : $"Emas di Lapisan {layer} sudah muncul! Ambil dulu.";
+                hint = sameLayer ? $"Gold is revealed! Approach ({horiz:0} m) & press [E]." : $"Gold in Layer {layer} is revealed! Collect it first.";
             else if (IsPlayerOnSurface() && _carriedGoldCount > 0)
             {
                 float wsDist = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(_workshopExchangePoint.x, _workshopExchangePoint.z));
                 hint = IsPlayerNearWorkshop()
-                    ? "DI BENGKEL! Tekan [E] untuk tukar emas, atau lanjut ke Lapisan " + layer + "."
-                    : $"Bawa {_carriedGoldCount} emas ke Bengkel Tambang ({wsDist:0} m) atau turun lift ke Lapisan {layer}.";
+                    ? "AT WORKSHOP! Press [E] to exchange gold, or descend to Layer " + layer + "."
+                    : $"Bring {_carriedGoldCount} gold to Mine Workshop ({wsDist:0} m) or take lift to Layer {layer}.";
             }
-            else if (onAnyDiggable) hint = "TEPAT DI BAWAHMU! Tekan [F] untuk menggali.";
-            else if (dy > maxHeightDiff) hint = "Emas ada LEBIH ATAS. Naik dulu ke Lapisan " + layer + ".";
-            else if (dy < -maxHeightDiff) hint = "Emas ada LEBIH BAWAH. Turun pakai lift ke Lapisan " + layer + ".";
-            else if (horiz <= hintRange * 0.5f) hint = "PANAS! Sangat dekat (" + horiz.ToString("0") + " m)";
-            else if (horiz <= hintRange) hint = "Hangat (" + horiz.ToString("0") + " m)";
-            else hint = "Dingin, jarak " + horiz.ToString("0") + " m";
+            else if (onAnyDiggable) hint = "RIGHT BENEATH YOU! Press [F] to dig.";
+            else if (dy > maxHeightDiff) hint = "Gold is HIGHER UP. Take elevator to Layer " + layer + ".";
+            else if (dy < -maxHeightDiff) hint = "Gold is LOWER DOWN. Take elevator to Layer " + layer + ".";
+            else if (horiz <= hintRange * 0.5f) hint = "HOT! Very close (" + horiz.ToString("0") + " m)";
+            else if (horiz <= hintRange) hint = "Warm (" + horiz.ToString("0") + " m)";
+            else hint = "Cold, distance " + horiz.ToString("0") + " m";
 
-            GUI.Label(new Rect(x + 12, 134, w - 100, 64), hint, mid);
-            GUI.Label(new Rect(x + 12, 204, w - 24, 30), "Lapisan " + layer + "   |   [F] Gali   |   [E] Ambil/Tukar", mid);
+            GUI.Label(new Rect(x + 14, 156, w - 108, 76), hint, mid);
+            GUI.Label(new Rect(x + 14, 244, w - 28, 34), "Layer " + layer + "   |   [F] Dig   |   [E] Collect / Exchange", mid);
 
             if (IsPlayerOnSurface() && _carriedGoldCount > 0)
-                DrawCompassArrow(_workshopExchangePoint - p, x, w, 165);
+                DrawCompassArrow(_workshopExchangePoint - p, x, w, 192);
             else if (sameLayer)
-                DrawCompassArrow(g - p, x, w, 165);
+                DrawCompassArrow(g - p, x, w, 192);
         }
 
         // Prompt aksi [E] di tengah bawah untuk ambil emas atau tukar di Bengkel Tambang
@@ -1809,21 +2023,33 @@ public class GoldDigManager : MonoBehaviour
         if (nearGoldIdx >= 0)
         {
             int pts = (nearGoldIdx == goldItems.Length - 1) ? pointsPerBigGold : pointsPerNormalGold;
-            DrawActionPrompt($"[E] Jawab Soal & Ambil Emas (+{pts} Poin)");
+            DrawActionPrompt($"[E] Answer Quiz & Collect Gold (+{pts} Pts)");
         }
         else if (IsPlayerNearWorkshop())
         {
             if (_carriedGoldCount > 0)
-                DrawActionPrompt($"[E] Tukarkan {_carriedGoldCount} Emas (+{_carriedGoldPoints} Poin)");
+                DrawActionPrompt($"[E] Exchange {_carriedGoldCount} Gold (+{_carriedGoldPoints} Pts)");
             else if (!_missionCompleted)
-                DrawActionPrompt("Tempat Kerja Bengkel Tambang (Bawa emas ke sini)");
+                DrawActionPrompt("Mine Workshop (Bring collected gold here)");
+        }
+        else if (HasPickaxe())
+        {
+            int nearCreatureIdx = FindHittableCreatureIndex(_player.position, Mathf.Max(digRange, creatureHitRange) + 0.55f);
+            if (nearCreatureIdx >= 0 && _activeCreatures[nearCreatureIdx] != null)
+            {
+                var cAnim = _activeCreatures[nearCreatureIdx].GetComponent<TambangEmas.UndergroundCreatureAnim>();
+                string cName = cAnim != null ? cAnim.displayName : "Creature";
+                DrawActionPrompt($"[F] Strike {cName} with Pickaxe!");
+            }
         }
 
         if (Time.time < _msgUntil && _msg != "")
         {
-            var ms = new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-            ms.normal.textColor = Color.white;
-            GUI.Label(new Rect(0, Screen.height - 195, Screen.width, 50), _msg, ms);
+            var ms = new GUIStyle(GUI.skin.box) { fontSize = 26, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = true };
+            ms.normal.textColor = new Color(1f, 0.96f, 0.78f);
+            ms.padding = new RectOffset(18, 18, 8, 8);
+            float msgW = Mathf.Min(920f, Screen.width - 40f);
+            GUI.Box(new Rect((Screen.width - msgW) * 0.5f, Screen.height - 222f, msgW, 58f), _msg, ms);
         }
     }
 
@@ -1866,12 +2092,12 @@ public class GoldDigManager : MonoBehaviour
     {
         GUIStyle style = new GUIStyle(GUI.skin.box)
         {
-            fontSize = 17,
+            fontSize = 21,
             fontStyle = FontStyle.Bold,
             alignment = TextAnchor.MiddleCenter
         };
         style.normal.textColor = new Color(1f, 0.95f, 0.72f);
-        GUI.Box(new Rect(Screen.width * 0.5f - 230f, Screen.height - 140f, 460f, 40f), text, style);
+        GUI.Box(new Rect(Screen.width * 0.5f - 300f, Screen.height - 150f, 600f, 52f), text, style);
     }
 
     private void EnsureQuizTextures()
@@ -1900,44 +2126,44 @@ public class GoldDigManager : MonoBehaviour
         int layer = qIdx / 2 + 1;
         int pts = (qIdx == goldItems.Length - 1) ? pointsPerBigGold : pointsPerNormalGold;
 
-        float panelW = Mathf.Min(760f, Screen.width - 48f);
-        float panelH = Mathf.Min(540f, Screen.height - 48f);
+        float panelW = Mathf.Min(920f, Screen.width - 40f);
+        float panelH = Mathf.Min(660f, Screen.height - 40f);
         float px = (Screen.width - panelW) * 0.5f;
         float py = (Screen.height - panelH) * 0.5f;
 
         GUI.DrawTexture(new Rect(px, py, panelW, panelH), _quizPanelTex);
-        GUI.DrawTexture(new Rect(px, py, panelW, 54f), _quizHeaderTex);
+        GUI.DrawTexture(new Rect(px, py, panelW, 64f), _quizHeaderTex);
 
-        var titleStyle = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+        var titleStyle = new GUIStyle(GUI.skin.label) { fontSize = 25, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
         titleStyle.normal.textColor = new Color(1f, 0.87f, 0.28f);
-        string bigTag = (qIdx == goldItems.Length - 1) ? " (EMAS TERBESAR)" : "";
-        GUI.Label(new Rect(px + 14f, py + 7f, panelW - 28f, 40f),
-            $"SOAL ELLIPTICAL SENTENCE — EMAS {qIdx + 1}{bigTag}  |  Lapisan {layer}", titleStyle);
+        string bigTag = (qIdx == goldItems.Length - 1) ? " (LARGEST GOLD)" : "";
+        GUI.Label(new Rect(px + 14f, py + 10f, panelW - 28f, 44f),
+            $"ELLIPTICAL SENTENCE QUIZ — GOLD {qIdx + 1}{bigTag}  |  Layer {layer}", titleStyle);
 
         // Kotak dialog Bos & Soal
-        float qBoxY = py + 66f;
-        float qBoxH = 114f;
-        GUI.DrawTexture(new Rect(px + 20f, qBoxY, panelW - 40f, qBoxH), _quizCardTex);
+        float qBoxY = py + 78f;
+        float qBoxH = 132f;
+        GUI.DrawTexture(new Rect(px + 22f, qBoxY, panelW - 44f, qBoxH), _quizCardTex);
 
-        var bossStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold, wordWrap = true };
+        var bossStyle = new GUIStyle(GUI.skin.label) { fontSize = 19, fontStyle = FontStyle.Bold, wordWrap = true };
         bossStyle.normal.textColor = new Color(1f, 0.84f, 0.30f);
-        GUI.Label(new Rect(px + 34f, qBoxY + 8f, panelW - 68f, 28f), q.bossPrompt, bossStyle);
+        GUI.Label(new Rect(px + 38f, qBoxY + 10f, panelW - 76f, 32f), q.bossPrompt, bossStyle);
 
-        var questionStyle = new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold, wordWrap = true };
+        var questionStyle = new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, wordWrap = true };
         questionStyle.normal.textColor = Color.white;
-        GUI.Label(new Rect(px + 34f, qBoxY + 38f, panelW - 68f, 68f), q.questionText, questionStyle);
+        GUI.Label(new Rect(px + 38f, qBoxY + 46f, panelW - 76f, 76f), q.questionText, questionStyle);
 
         // 4 Pilihan Ganda (A, B, C, D)
-        var optBtnStyle = new GUIStyle(GUI.skin.button) { fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
-        optBtnStyle.padding = new RectOffset(18, 18, 6, 6);
+        var optBtnStyle = new GUIStyle(GUI.skin.button) { fontSize = 19, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
+        optBtnStyle.padding = new RectOffset(22, 22, 6, 6);
         optBtnStyle.normal.background = Texture2D.whiteTexture;
         optBtnStyle.hover.background = Texture2D.whiteTexture;
 
         Color prevBg = GUI.backgroundColor;
-        float optStartY = qBoxY + qBoxH + 12f;
+        float optStartY = qBoxY + qBoxH + 14f;
         for (int i = 0; i < q.options.Length; i++)
         {
-            float rowY = optStartY + i * 52f;
+            float rowY = optStartY + i * 62f;
             bool isSelected = (i == _quizSelectedIndex);
 
             if (_quizAnsweredCorrect && i == q.correctIndex)
@@ -1950,42 +2176,42 @@ public class GoldDigManager : MonoBehaviour
             optBtnStyle.normal.textColor = Color.white;
             optBtnStyle.hover.textColor = new Color(1f, 0.90f, 0.35f);
 
-            if (GUI.Button(new Rect(px + 24f, rowY, panelW - 48f, 44f), q.options[i], optBtnStyle))
+            if (GUI.Button(new Rect(px + 26f, rowY, panelW - 52f, 52f), q.options[i], optBtnStyle))
             {
                 SubmitQuizAnswer(i);
             }
         }
 
         // Kotak Feedback Jawaban (Benar / Salah)
-        float fbY = optStartY + q.options.Length * 52f + 6f;
-        float fbH = 84f;
-        GUI.DrawTexture(new Rect(px + 20f, fbY, panelW - 40f, fbH), _quizCardTex);
+        float fbY = optStartY + q.options.Length * 62f + 10f;
+        float fbH = 104f;
+        GUI.DrawTexture(new Rect(px + 22f, fbY, panelW - 44f, fbH), _quizCardTex);
 
-        var fbStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold, wordWrap = true };
+        var fbStyle = new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold, wordWrap = true };
         if (_quizAnsweredCorrect)
         {
             fbStyle.normal.textColor = new Color(0.52f, 1f, 0.62f);
-            GUI.Label(new Rect(px + 34f, fbY + 8f, panelW - 68f, fbH - 14f),
-                $"JAWABAN BENAR! (+{pts} poin siap ditukar di bengkel)\n{q.explanation}", fbStyle);
+            GUI.Label(new Rect(px + 38f, fbY + 10f, panelW - 76f, fbH - 18f),
+                $"CORRECT ANSWER! (+{pts} points ready to exchange at workshop)\n{q.explanation}", fbStyle);
         }
         else if (_quizAnsweredWrong)
         {
             fbStyle.normal.textColor = new Color(1f, 0.45f, 0.45f);
-            GUI.Label(new Rect(px + 34f, fbY + 8f, panelW - 68f, fbH - 14f),
-                "JAWABAN SALAH! Emas gagal diambil.\nJawab dengan benar agar emas ini bisa diambil!", fbStyle);
+            GUI.Label(new Rect(px + 38f, fbY + 10f, panelW - 76f, fbH - 18f),
+                "WRONG ANSWER! Gold could not be collected.\nAnswer correctly to claim this gold!", fbStyle);
         }
         else
         {
             fbStyle.normal.textColor = new Color(0.76f, 0.90f, 1f);
             string bookTip = TambangEmas.EllipticalBookController.HasPlayerReadMaterial
-                ? "Pilih jawaban A, B, C, atau D (klik atau tekan huruf A–D di keyboard)."
-                : "Pilih A, B, C, atau D. (Tips: Kamu bisa baca materi di Buku pada Peti Logistik 2 di permukaan!)";
-            GUI.Label(new Rect(px + 34f, fbY + 12f, panelW - 68f, fbH - 20f), bookTip, fbStyle);
+                ? "Choose option A, B, C, or D (click or press keys A–D on keyboard)."
+                : "Choose A, B, C, or D. (Tip: You can read the Study Book on Logistics Crate 2 at the surface!)";
+            GUI.Label(new Rect(px + 38f, fbY + 14f, panelW - 76f, fbH - 22f), bookTip, fbStyle);
         }
 
         // Footer tombol aksi
-        float footerY = py + panelH - 52f;
-        var actBtnStyle = new GUIStyle(GUI.skin.button) { fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+        float footerY = py + panelH - 62f;
+        var actBtnStyle = new GUIStyle(GUI.skin.button) { fontSize = 19, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
         actBtnStyle.normal.background = Texture2D.whiteTexture;
         actBtnStyle.hover.background = Texture2D.whiteTexture;
 
@@ -1994,7 +2220,7 @@ public class GoldDigManager : MonoBehaviour
             GUI.backgroundColor = new Color(0.24f, 0.72f, 0.34f, 1f);
             actBtnStyle.normal.textColor = Color.white;
             actBtnStyle.hover.textColor = new Color(1f, 0.95f, 0.55f);
-            if (GUI.Button(new Rect(px + (panelW - 280f) * 0.5f, footerY, 280f, 40f), "Ambil Emas Sekarang! [E]", actBtnStyle))
+            if (GUI.Button(new Rect(px + (panelW - 340f) * 0.5f, footerY, 340f, 48f), "Collect Gold Now! [E]", actBtnStyle))
             {
                 ConfirmQuizAndCollectGold();
             }
@@ -2004,10 +2230,10 @@ public class GoldDigManager : MonoBehaviour
             GUI.backgroundColor = new Color(0.42f, 0.22f, 0.22f, 1f);
             actBtnStyle.normal.textColor = Color.white;
             actBtnStyle.hover.textColor = new Color(1f, 0.92f, 0.55f);
-            if (GUI.Button(new Rect(px + (panelW - 240f) * 0.5f, footerY, 240f, 40f), "Tutup Sementara [Esc]", actBtnStyle))
+            if (GUI.Button(new Rect(px + (panelW - 280f) * 0.5f, footerY, 280f, 48f), "Close For Now [Esc]", actBtnStyle))
             {
                 CloseQuizPanel();
-                Say("Emas belum diambil. Jawab benar untuk mengambilnya!", 2.5f);
+                Say("Gold not collected yet. Answer correctly to claim it!", 2.5f);
             }
         }
         GUI.backgroundColor = prevBg;

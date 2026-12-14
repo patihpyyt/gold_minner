@@ -180,7 +180,7 @@ namespace TambangEmas
 
             if (!_goldDigManager.CanHealHeart())
             {
-                _goldDigManager.ShowMessage($"Nyawa masih penuh ({_goldDigManager.currentHearts}/{_goldDigManager.maxHearts})! Medkit disimpan.", 2.5f);
+                _goldDigManager.ShowMessage($"Health is already full ({_goldDigManager.currentHearts}/{_goldDigManager.maxHearts})! Medkit saved.", 2.5f);
                 return;
             }
 
@@ -209,12 +209,12 @@ namespace TambangEmas
 
             int remaining = GetRemainingCount();
             string msg = _goldDigManager.CanHealHeart()
-                ? $"[E] Gunakan Medkit (+{healAmount} Nyawa)  [Tersisa: {remaining}/{TotalOfficeMedkits}]"
-                : $"Medkit — Nyawa penuh ({_goldDigManager.currentHearts}/{_goldDigManager.maxHearts})  [Tersisa: {remaining}/{TotalOfficeMedkits}]";
+                ? $"[E] Use Medkit (+{healAmount} Health)  [Left: {remaining}/{TotalOfficeMedkits}]"
+                : $"Medkit — Full Health ({_goldDigManager.currentHearts}/{_goldDigManager.maxHearts})  [Left: {remaining}/{TotalOfficeMedkits}]";
 
             GUIStyle style = new GUIStyle(GUI.skin.box)
             {
-                fontSize = 17,
+                fontSize = 21,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter
             };
@@ -222,7 +222,7 @@ namespace TambangEmas
                 ? new Color(0.72f, 1f, 0.78f)
                 : new Color(1f, 0.92f, 0.65f);
 
-            GUI.Box(new Rect(Screen.width * 0.5f - 250f, Screen.height - 140f, 500f, 40f), msg, style);
+            GUI.Box(new Rect(Screen.width * 0.5f - 300f, Screen.height - 150f, 600f, 52f), msg, style);
         }
 
         public static GameObject CreateMedkitVisual(string objName, Vector3 floorOrSurfacePos, Transform parent,

@@ -265,13 +265,13 @@ namespace TambangEmas
 
             GUIStyle style = new GUIStyle(GUI.skin.box)
             {
-                fontSize = 17,
+                fontSize = 21,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter
             };
             style.normal.textColor = new Color(1f, 0.94f, 0.65f);
-            GUI.Box(new Rect(Screen.width * 0.5f - 190f, Screen.height - 140f, 380f, 40f),
-                "[E] Ambil Alat Gali (Beliung)", style);
+            GUI.Box(new Rect(Screen.width * 0.5f - 280f, Screen.height - 150f, 560f, 52f),
+                "[E] Pick Up Mining Tool (Pickaxe)", style);
         }
 
         private static Bounds ComputeRendererBounds(Transform root)

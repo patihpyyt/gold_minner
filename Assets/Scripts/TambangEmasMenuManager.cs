@@ -373,7 +373,7 @@ namespace TambangEmas
             }
             if (_winGoldText != null) _winGoldText.text = $"{collected} / {total}";
             if (_winTimeText != null) _winTimeText.text = FormatMinutesSeconds(_runElapsedSeconds);
-            if (_winBestText != null) _winBestText.text = $"Rekor terbaik: {FormatMinutesSeconds(prevBest)}";
+            if (_winBestText != null) _winBestText.text = $"Best record: {FormatMinutesSeconds(prevBest)}";
             if (_winBestBadge != null) _winBestBadge.SetActive(stars == 3);
 
             _canvas.gameObject.SetActive(true);
@@ -426,7 +426,7 @@ namespace TambangEmas
             PlayClickSfx();
             if (!HasSavedProgress())
             {
-                ShowToast("Belum ada progres tersimpan. Tekan Play untuk memulai!");
+                ShowToast("No saved progress yet. Press Play to start!");
                 return;
             }
 
@@ -861,7 +861,7 @@ namespace TambangEmas
 
             // Tombol Pause di tengah atas layar (selalu terlihat saat bermain, tidak menimpa HUD kiri/kanan)
             var pauseBtn = CreatePlankButton(_gameplayHudGroup.transform, "||  PAUSE  [Esc / P]", PlankVariant.Wood,
-                Vector2.zero, new Vector2(236f, 44f), 17, () =>
+                Vector2.zero, new Vector2(276f, 52f), 20, () =>
                 {
                     PlayClickSfx();
                     OpenPauseMenu();
@@ -872,13 +872,13 @@ namespace TambangEmas
             prt.anchoredPosition = new Vector2(0f, -14f);
 
             // Petunjuk singkat tombol Alt untuk memunculkan kursor jika ingin klik langsung
-            var hintLbl = CreateLabel("PauseCursorHint", _gameplayHudGroup.transform, "Tahan [Alt] / tekan [P] atau [Esc]", 13, FontStyle.Normal,
-                new Color(0.95f, 0.90f, 0.78f, 0.85f), TextAnchor.UpperCenter,
-                new Vector2(0f, 0f), new Vector2(260f, 22f), true);
+            var hintLbl = CreateLabel("PauseCursorHint", _gameplayHudGroup.transform, "Hold [Alt] / press [P] or [Esc]", 15, FontStyle.Normal,
+                new Color(0.95f, 0.90f, 0.78f, 0.90f), TextAnchor.UpperCenter,
+                new Vector2(0f, 0f), new Vector2(300f, 24f), true);
             var hrt = hintLbl.rectTransform;
             hrt.anchorMin = hrt.anchorMax = new Vector2(0.5f, 1f);
             hrt.pivot = new Vector2(0.5f, 1f);
-            hrt.anchoredPosition = new Vector2(0f, -62f);
+            hrt.anchoredPosition = new Vector2(0f, -70f);
 
             _gameplayHudGroup.SetActive(false);
         }
@@ -966,7 +966,7 @@ namespace TambangEmas
             srt.anchoredPosition = new Vector2(0f, -155f);
             srt.sizeDelta = new Vector2(880f, 224f);
 
-            CreateLabel("Title", sign.transform, "TAMBANG EMAS", 84, FontStyle.Bold,
+            CreateLabel("Title", sign.transform, "GOLD MINE", 84, FontStyle.Bold,
                 new Color(0.95f, 0.77f, 0.25f), TextAnchor.MiddleCenter,
                 new Vector2(0f, 26f), new Vector2(820f, 100f), true);
 
@@ -974,7 +974,7 @@ namespace TambangEmas
             CreateAnchoredImage("TitleRule", sign.transform, _solidSprite, new Color(0.84f, 0.64f, 0.20f, 0.7f),
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -34f), new Vector2(560f, 2f));
 
-            CreateLabel("Subtitle", sign.transform, "Turun ke dalam gua. Temukan emasnya.", 27, FontStyle.Normal,
+            CreateLabel("Subtitle", sign.transform, "Descend into the cave. Find the gold.", 28, FontStyle.Normal,
                 new Color(0.96f, 0.90f, 0.75f), TextAnchor.MiddleCenter,
                 new Vector2(0f, -66f), new Vector2(780f, 44f), true);
 
@@ -1008,11 +1008,11 @@ namespace TambangEmas
             prt.anchoredPosition = new Vector2(0f, -15f);
             prt.sizeDelta = new Vector2(860f, 710f);
 
-            CreateLabel("WinTitle", panel.transform, "Tambang Ditaklukkan!", 56, FontStyle.Bold,
+            CreateLabel("WinTitle", panel.transform, "Mine Conquered!", 58, FontStyle.Bold,
                 new Color(0.96f, 0.78f, 0.26f), TextAnchor.MiddleCenter,
                 new Vector2(0f, 260f), new Vector2(800f, 76f), true);
 
-            CreateLabel("WinSubtitle", panel.transform, "Kamu Menang!", 34, FontStyle.Bold,
+            CreateLabel("WinSubtitle", panel.transform, "You Win!", 36, FontStyle.Bold,
                 new Color(0.97f, 0.91f, 0.78f), TextAnchor.MiddleCenter,
                 new Vector2(0f, 198f), new Vector2(600f, 46f), true);
 
@@ -1037,10 +1037,10 @@ namespace TambangEmas
             var bImg = _winBestBadge.AddComponent<Image>();
             bImg.sprite = _plankDangerSprite;
             bImg.type = Image.Type.Sliced;
-            CreateLabel("TerbaikText", _winBestBadge.transform, "TERBAIK!", 20, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(140f, 36f), true);
+            CreateLabel("TerbaikText", _winBestBadge.transform, "BEST!", 21, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(140f, 36f), true);
 
             // Dua kolom statistik: Emas terkumpul & Waktu penyelesaian
-            CreateLabel("GoldLbl", panel.transform, "Emas terkumpul", 22, FontStyle.Normal,
+            CreateLabel("GoldLbl", panel.transform, "Gold collected", 23, FontStyle.Normal,
                 new Color(0.86f, 0.78f, 0.62f), TextAnchor.MiddleCenter,
                 new Vector2(-180f, -12f), new Vector2(300f, 34f), true);
             _winGoldText = CreateLabel("GoldVal", panel.transform, "6 / 6", 54, FontStyle.Bold,
@@ -1050,19 +1050,19 @@ namespace TambangEmas
             CreateAnchoredImage("StatDiv", panel.transform, _solidSprite, new Color(0.84f, 0.64f, 0.20f, 0.45f),
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -52f), new Vector2(2f, 110f));
 
-            CreateLabel("TimeLbl", panel.transform, "Waktu penyelesaian", 22, FontStyle.Normal,
+            CreateLabel("TimeLbl", panel.transform, "Completion time", 23, FontStyle.Normal,
                 new Color(0.86f, 0.78f, 0.62f), TextAnchor.MiddleCenter,
                 new Vector2(180f, -12f), new Vector2(300f, 34f), true);
             _winTimeText = CreateLabel("TimeVal", panel.transform, "00:00", 54, FontStyle.Bold,
                 new Color(0.98f, 0.94f, 0.84f), TextAnchor.MiddleCenter,
                 new Vector2(180f, -64f), new Vector2(300f, 68f), true);
 
-            _winBestText = CreateLabel("BestTime", panel.transform, "Rekor terbaik: 00:00", 19, FontStyle.Normal,
+            _winBestText = CreateLabel("BestTime", panel.transform, "Best record: 00:00", 20, FontStyle.Normal,
                 new Color(0.84f, 0.76f, 0.60f), TextAnchor.MiddleCenter,
                 new Vector2(180f, -112f), new Vector2(320f, 32f), true);
 
-            CreatePlankButton(panel.transform, "Main Lagi", PlankVariant.Brass, new Vector2(0f, -196f), new Vector2(480f, 64f), 28, OnMainLagiClicked);
-            CreatePlankButton(panel.transform, "Menu Utama", PlankVariant.Wood, new Vector2(0f, -274f), new Vector2(480f, 54f), 23, OnReturnToMainMenuClicked);
+            CreatePlankButton(panel.transform, "Play Again", PlankVariant.Brass, new Vector2(0f, -196f), new Vector2(480f, 64f), 28, OnMainLagiClicked);
+            CreatePlankButton(panel.transform, "Main Menu", PlankVariant.Wood, new Vector2(0f, -274f), new Vector2(480f, 54f), 23, OnReturnToMainMenuClicked);
         }
 
         private void BuildModalLayer(Transform parent)
@@ -1087,53 +1087,53 @@ namespace TambangEmas
             _pauseGroup.GetComponent<Image>().type = Image.Type.Sliced;
             var prt = _pauseGroup.GetComponent<RectTransform>();
             prt.anchorMin = prt.anchorMax = new Vector2(0.5f, 0.5f);
-            prt.sizeDelta = new Vector2(620f, 620f);
+            prt.sizeDelta = new Vector2(680f, 660f);
 
-            CreateLabel("Title", _pauseGroup.transform, "PERMAINAN DIJEDA", 42, FontStyle.Bold,
+            CreateLabel("Title", _pauseGroup.transform, "GAME PAUSED", 46, FontStyle.Bold,
                 new Color(0.95f, 0.77f, 0.25f), TextAnchor.MiddleCenter,
-                new Vector2(0f, 240f), new Vector2(560f, 56f), true);
+                new Vector2(0f, 256f), new Vector2(600f, 58f), true);
 
             CreateAnchoredImage("Rule", _pauseGroup.transform, _solidSprite, new Color(0.84f, 0.64f, 0.20f, 0.65f),
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 196f), new Vector2(460f, 2f));
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 210f), new Vector2(500f, 2f));
 
-            CreatePlankButton(_pauseGroup.transform, "Lanjutkan", PlankVariant.Brass, new Vector2(0f, 126f), new Vector2(460f, 60f), 26, ResumeFromPause);
-            CreatePlankButton(_pauseGroup.transform, "Settings", PlankVariant.Wood, new Vector2(0f, 50f), new Vector2(460f, 54f), 22, () => OpenSubPanel(SubPanel.Settings, true));
-            CreatePlankButton(_pauseGroup.transform, "Volume / Audio", PlankVariant.Wood, new Vector2(0f, -18f), new Vector2(460f, 54f), 22, () => OpenSubPanel(SubPanel.VolumeAudio, true));
-            CreatePlankButton(_pauseGroup.transform, "How to Play", PlankVariant.Wood, new Vector2(0f, -86f), new Vector2(460f, 54f), 22, () => OpenSubPanel(SubPanel.HowToPlay, true));
-            CreatePlankButton(_pauseGroup.transform, "Menu Utama", PlankVariant.Wood, new Vector2(0f, -154f), new Vector2(460f, 54f), 22, OnReturnToMainMenuClicked);
-            CreatePlankButton(_pauseGroup.transform, "Quit / Exit", PlankVariant.Danger, new Vector2(0f, -222f), new Vector2(460f, 54f), 22, () => OpenSubPanel(SubPanel.QuitConfirm, true));
+            CreatePlankButton(_pauseGroup.transform, "Resume", PlankVariant.Brass, new Vector2(0f, 136f), new Vector2(500f, 64f), 28, ResumeFromPause);
+            CreatePlankButton(_pauseGroup.transform, "Settings", PlankVariant.Wood, new Vector2(0f, 54f), new Vector2(500f, 58f), 24, () => OpenSubPanel(SubPanel.Settings, true));
+            CreatePlankButton(_pauseGroup.transform, "Volume / Audio", PlankVariant.Wood, new Vector2(0f, -18f), new Vector2(500f, 58f), 24, () => OpenSubPanel(SubPanel.VolumeAudio, true));
+            CreatePlankButton(_pauseGroup.transform, "How to Play", PlankVariant.Wood, new Vector2(0f, -90f), new Vector2(500f, 58f), 24, () => OpenSubPanel(SubPanel.HowToPlay, true));
+            CreatePlankButton(_pauseGroup.transform, "Main Menu", PlankVariant.Wood, new Vector2(0f, -162f), new Vector2(500f, 58f), 24, OnReturnToMainMenuClicked);
+            CreatePlankButton(_pauseGroup.transform, "Quit / Exit", PlankVariant.Danger, new Vector2(0f, -234f), new Vector2(500f, 58f), 24, () => OpenSubPanel(SubPanel.QuitConfirm, true));
         }
 
         private void BuildVolumePanel(Transform parent)
         {
-            _panelVolume = CreateSubModalBase("VolumePanel", parent, "Volume / Audio", new Vector2(880f, 540f));
+            _panelVolume = CreateSubModalBase("VolumePanel", parent, "Volume / Audio", new Vector2(940f, 580f));
 
-            _masterSlider = CreateAudioSliderRow(_panelVolume.transform, "Master", 100f, _volMaster, out _masterPctText, v =>
+            _masterSlider = CreateAudioSliderRow(_panelVolume.transform, "Master", 108f, _volMaster, out _masterPctText, v =>
             {
                 _volMaster = v;
                 _masterPctText.text = $"{Mathf.RoundToInt(v * 100f)}%";
                 ApplyAudioVolumes();
             });
-            _musicSlider = CreateAudioSliderRow(_panelVolume.transform, "Musik", 36f, _volMusic, out _musicPctText, v =>
+            _musicSlider = CreateAudioSliderRow(_panelVolume.transform, "Music", 40f, _volMusic, out _musicPctText, v =>
             {
                 _volMusic = v;
                 _musicPctText.text = $"{Mathf.RoundToInt(v * 100f)}%";
                 ApplyAudioVolumes();
             });
-            _sfxSlider = CreateAudioSliderRow(_panelVolume.transform, "Efek suara", -28f, _volSfx, out _sfxPctText, v =>
+            _sfxSlider = CreateAudioSliderRow(_panelVolume.transform, "Sound Effects", -28f, _volSfx, out _sfxPctText, v =>
             {
                 _volSfx = v;
                 _sfxPctText.text = $"{Mathf.RoundToInt(v * 100f)}%";
                 ApplyAudioVolumes();
             });
-            _ambienceSlider = CreateAudioSliderRow(_panelVolume.transform, "Suasana gua", -92f, _volAmbience, out _ambiencePctText, v =>
+            _ambienceSlider = CreateAudioSliderRow(_panelVolume.transform, "Cave Ambience", -96f, _volAmbience, out _ambiencePctText, v =>
             {
                 _volAmbience = v;
                 _ambiencePctText.text = $"{Mathf.RoundToInt(v * 100f)}%";
                 ApplyAudioVolumes();
             });
 
-            CreatePlankButton(_panelVolume.transform, "Kembali", PlankVariant.Wood, new Vector2(0f, -190f), new Vector2(420f, 54f), 23, CloseSubPanel);
+            CreatePlankButton(_panelVolume.transform, "Back", PlankVariant.Wood, new Vector2(0f, -206f), new Vector2(440f, 58f), 25, CloseSubPanel);
         }
 
         private void SyncVolumeUi()
@@ -1150,20 +1150,20 @@ namespace TambangEmas
 
         private void BuildSettingsPanel(Transform parent)
         {
-            _panelSettings = CreateSubModalBase("SettingsPanel", parent, "Settings", new Vector2(880f, 590f));
+            _panelSettings = CreateSubModalBase("SettingsPanel", parent, "Settings", new Vector2(940f, 640f));
 
-            // Baris 1: Kualitas Grafik (Rendah / Sedang / Tinggi)
-            CreateLabel("QLbl", _panelSettings.transform, "Kualitas Grafik", 24, FontStyle.Bold,
+            // Baris 1: Graphics Quality (Low / Medium / High)
+            CreateLabel("QLbl", _panelSettings.transform, "Graphics Quality", 25, FontStyle.Bold,
                 new Color(0.97f, 0.93f, 0.84f), TextAnchor.MiddleLeft,
-                new Vector2(-210f, 118f), new Vector2(300f, 40f), true);
+                new Vector2(-225f, 130f), new Vector2(300f, 44f), true);
 
-            string[] qLabels = { "Rendah", "Sedang", "Tinggi" };
+            string[] qLabels = { "Low", "Medium", "High" };
             _qualityButtons = new Button[3];
             for (int i = 0; i < 3; i++)
             {
                 int idx = i;
                 var qBtn = CreatePlankButton(_panelSettings.transform, qLabels[i], PlankVariant.Wood,
-                    new Vector2(20f + i * 140f, 118f), new Vector2(128f, 44f), 19, () =>
+                    new Vector2(20f + i * 145f, 130f), new Vector2(132f, 48f), 21, () =>
                     {
                         PlayClickSfx();
                         _qualityIdx = idx;
@@ -1174,13 +1174,13 @@ namespace TambangEmas
                 _qualityButtons[i] = qBtn;
             }
 
-            // Baris 2: Mode Layar
-            CreateLabel("FSLbl", _panelSettings.transform, "Mode Layar", 24, FontStyle.Bold,
+            // Baris 2: Display Mode
+            CreateLabel("FSLbl", _panelSettings.transform, "Display Mode", 25, FontStyle.Bold,
                 new Color(0.97f, 0.93f, 0.84f), TextAnchor.MiddleLeft,
-                new Vector2(-210f, 52f), new Vector2(300f, 40f), true);
+                new Vector2(-225f, 60f), new Vector2(300f, 44f), true);
 
-            var fsBtn = CreatePlankButton(_panelSettings.transform, "Layar Penuh", PlankVariant.Wood,
-                new Vector2(160f, 52f), new Vector2(408f, 46f), 20, () =>
+            var fsBtn = CreatePlankButton(_panelSettings.transform, "Fullscreen", PlankVariant.Wood,
+                new Vector2(165f, 60f), new Vector2(422f, 50f), 22, () =>
                 {
                     PlayClickSfx();
                     _fullscreen = !_fullscreen;
@@ -1189,21 +1189,21 @@ namespace TambangEmas
                 });
             _fullscreenBtnText = fsBtn.GetComponentInChildren<Text>();
 
-            // Baris 3: Sensitivitas Kamera
-            _sensSlider = CreateSliderRow(_panelSettings.transform, "Sensitivitas Kamera", -16f, 0.06f, 0.45f, _mouseSensitivity, out _sensValueText, v =>
+            // Baris 3: Camera Sensitivity
+            _sensSlider = CreateSliderRow(_panelSettings.transform, "Camera Sensitivity", -14f, 0.06f, 0.45f, _mouseSensitivity, out _sensValueText, v =>
             {
                 _mouseSensitivity = v;
                 _sensValueText.text = $"{v:0.00}";
                 ApplyGameplaySettings();
             });
 
-            // Baris 4: Debug Beliung
-            CreateLabel("DbgLbl", _panelSettings.transform, "Info Debug Layar", 24, FontStyle.Bold,
+            // Baris 4: Debug HUD
+            CreateLabel("DbgLbl", _panelSettings.transform, "Screen Debug Info", 25, FontStyle.Bold,
                 new Color(0.97f, 0.93f, 0.84f), TextAnchor.MiddleLeft,
-                new Vector2(-210f, -82f), new Vector2(300f, 40f), true);
+                new Vector2(-225f, -86f), new Vector2(300f, 44f), true);
 
-            var dbgBtn = CreatePlankButton(_panelSettings.transform, "Nonaktif", PlankVariant.Wood,
-                new Vector2(160f, -82f), new Vector2(408f, 46f), 20, () =>
+            var dbgBtn = CreatePlankButton(_panelSettings.transform, "Off", PlankVariant.Wood,
+                new Vector2(165f, -86f), new Vector2(422f, 50f), 22, () =>
                 {
                     PlayClickSfx();
                     _showDebugHud = !_showDebugHud;
@@ -1212,21 +1212,21 @@ namespace TambangEmas
                 });
             _debugBtnText = dbgBtn.GetComponentInChildren<Text>();
 
-            // Baris 5: Reset progres Continue
-            var resetBtn = CreatePlankButton(_panelSettings.transform, "Hapus Progres Tersimpan", PlankVariant.Danger,
-                new Vector2(0f, -150f), new Vector2(420f, 46f), 20, () =>
+            // Baris 5: Reset saved Continue progress
+            var resetBtn = CreatePlankButton(_panelSettings.transform, "Clear Saved Progress", PlankVariant.Danger,
+                new Vector2(0f, -158f), new Vector2(440f, 50f), 21, () =>
                 {
                     PlayClickSfx();
                     ClearProgressSave();
                     RefreshContinueButton();
                     SyncSettingsUi();
-                    ShowToast("Progres tersimpan berhasil dihapus.");
+                    ShowToast("Saved progress cleared successfully.");
                 });
-            _saveStatusText = CreateLabel("SaveStat", _panelSettings.transform, "", 16, FontStyle.Normal,
+            _saveStatusText = CreateLabel("SaveStat", _panelSettings.transform, "", 18, FontStyle.Normal,
                 new Color(0.86f, 0.78f, 0.62f), TextAnchor.MiddleCenter,
-                new Vector2(0f, -188f), new Vector2(560f, 26f), true);
+                new Vector2(0f, -200f), new Vector2(600f, 28f), true);
 
-            CreatePlankButton(_panelSettings.transform, "Kembali", PlankVariant.Wood, new Vector2(0f, -234f), new Vector2(420f, 54f), 23, CloseSubPanel);
+            CreatePlankButton(_panelSettings.transform, "Back", PlankVariant.Wood, new Vector2(0f, -252f), new Vector2(440f, 58f), 25, CloseSubPanel);
         }
 
         private void SyncSettingsUi()
@@ -1242,71 +1242,71 @@ namespace TambangEmas
                     _qualityButtons[i].GetComponentInChildren<Text>().color = active ? new Color(0.11f, 0.07f, 0.02f) : new Color(0.98f, 0.94f, 0.84f);
                 }
             }
-            if (_fullscreenBtnText != null) _fullscreenBtnText.text = _fullscreen ? "Layar Penuh (Aktif)" : "Mode Jendela";
-            if (_debugBtnText != null) _debugBtnText.text = _showDebugHud ? "Aktif" : "Nonaktif";
+            if (_fullscreenBtnText != null) _fullscreenBtnText.text = _fullscreen ? "Fullscreen (On)" : "Windowed";
+            if (_debugBtnText != null) _debugBtnText.text = _showDebugHud ? "On" : "Off";
             if (_sensSlider != null) _sensSlider.SetValueWithoutNotify(_mouseSensitivity);
             if (_sensValueText != null) _sensValueText.text = $"{_mouseSensitivity:0.00}";
             if (_saveStatusText != null)
-                _saveStatusText.text = HasSavedProgress() ? "Status Save: Ada progres tersimpan untuk Continue." : "Status Save: Kosong.";
+                _saveStatusText.text = HasSavedProgress() ? "Save Status: Progress saved for Continue." : "Save Status: Empty.";
         }
 
         private void BuildHowToPlayPanel(Transform parent)
         {
-            _panelHowToPlay = CreateSubModalBase("HowToPlayPanel", parent, "How to Play", new Vector2(920f, 600f));
+            _panelHowToPlay = CreateSubModalBase("HowToPlayPanel", parent, "How to Play", new Vector2(1020f, 680f));
 
             string guide =
-                "KONTROL PERMAINAN\n" +
-                "• [W A S D] / Panah  :  Berjalan menjelajahi tambang\n" +
-                "• [Shift] + Gerak     :  Berlari lebih cepat\n" +
-                "• [Spasi]             :  Melompat melewati rintangan\n" +
-                "• [Mouse]             :  Putar arah kamera\n" +
-                "• [E]                 :  Ambil Beliung, Tarik Tuas Lift, Bicara NPC, Ambil & Tukar Emas\n" +
-                "• [F]                 :  Gali titik emas dengan Beliung\n" +
-                "• [Esc]               :  Buka Menu Jeda\n\n" +
-                "TUJUAN MISI\n" +
-                "1. Ambil alat gali (Beliung) di Pos Mandor Gubuk terlebih dahulu.\n" +
-                "2. Naik Lift menuju Lapisan 1, 2, dan 3 untuk mencari urat emas.\n" +
-                "3. Waspadai jurang dalam dan serangan hewan bawah tanah sebelum lorong!\n" +
-                "4. Kumpulkan semua emas & tukarkan di Tempat Kerja Bengkel Tambang.";
+                "GAME CONTROLS\n" +
+                "• [W A S D] / Arrows :  Walk and explore the mine\n" +
+                "• [Shift] + Move     :  Sprint faster\n" +
+                "• [Space]            :  Jump over obstacles\n" +
+                "• [Mouse]            :  Rotate camera\n" +
+                "• [E]                :  Pick up Pickaxe, Pull Lift Lever, Talk to NPC, Collect & Exchange Gold\n" +
+                "• [F]                :  Dig gold spots & strike cave creatures with Pickaxe\n" +
+                "• [Esc] / [P]        :  Open Pause Menu\n\n" +
+                "MISSION OBJECTIVES\n" +
+                "1. Pick up the mining tool (Pickaxe) at the Foreman Hut first.\n" +
+                "2. Take the Elevator down to Layers 1, 2, and 3 to find 2 gold spots per layer.\n" +
+                "3. Watch out for deep chasms and underground creatures before the tunnels!\n" +
+                "4. Collect all gold & exchange them at the Mine Workshop.";
 
-            CreateLabel("GuideText", _panelHowToPlay.transform, guide, 20, FontStyle.Normal,
+            CreateLabel("GuideText", _panelHowToPlay.transform, guide, 23, FontStyle.Normal,
                 new Color(0.97f, 0.93f, 0.84f), TextAnchor.UpperLeft,
-                new Vector2(0f, -12f), new Vector2(820f, 360f), true);
+                new Vector2(0f, -12f), new Vector2(900f, 410f), true);
 
-            CreatePlankButton(_panelHowToPlay.transform, "Kembali", PlankVariant.Wood, new Vector2(0f, -236f), new Vector2(420f, 54f), 23, CloseSubPanel);
+            CreatePlankButton(_panelHowToPlay.transform, "Back", PlankVariant.Wood, new Vector2(0f, -268f), new Vector2(440f, 58f), 25, CloseSubPanel);
         }
 
         private void BuildCreditsPanel(Transform parent)
         {
-            _panelCredits = CreateSubModalBase("CreditsPanel", parent, "Credits", new Vector2(840f, 520f));
+            _panelCredits = CreateSubModalBase("CreditsPanel", parent, "Credits", new Vector2(900f, 560f));
 
             string credits =
-                "TAMBANG EMAS\n" +
-                "\"Turun ke dalam gua. Temukan emasnya.\"\n\n" +
-                "Konsep Game, Desain Dunia & Level\n" +
-                "Dikembangkan dengan Unity 6 & Blender\n\n" +
-                "Desain Antarmuka (UI)\n" +
-                "Tambang Emas – Main Menu Konsep Figma\n\n" +
-                "Terima kasih telah bermain!";
+                "GOLD MINE\n" +
+                "\"Descend into the cave. Find the gold.\"\n\n" +
+                "Game Concept, World & Level Design\n" +
+                "Built with Unity 6 & Blender\n\n" +
+                "User Interface (UI) Design\n" +
+                "Tambang Emas – Main Menu Figma Concept\n\n" +
+                "Thank you for playing!";
 
-            CreateLabel("CreditsText", _panelCredits.transform, credits, 22, FontStyle.Normal,
+            CreateLabel("CreditsText", _panelCredits.transform, credits, 24, FontStyle.Normal,
                 new Color(0.97f, 0.93f, 0.84f), TextAnchor.MiddleCenter,
-                new Vector2(0f, -6f), new Vector2(740f, 300f), true);
+                new Vector2(0f, -6f), new Vector2(800f, 320f), true);
 
-            CreatePlankButton(_panelCredits.transform, "Kembali", PlankVariant.Wood, new Vector2(0f, -194f), new Vector2(420f, 54f), 23, CloseSubPanel);
+            CreatePlankButton(_panelCredits.transform, "Back", PlankVariant.Wood, new Vector2(0f, -214f), new Vector2(440f, 58f), 25, CloseSubPanel);
         }
 
         private void BuildQuitConfirmPanel(Transform parent)
         {
-            _panelQuitConfirm = CreateSubModalBase("QuitConfirmPanel", parent, "Quit / Exit", new Vector2(720f, 400f));
+            _panelQuitConfirm = CreateSubModalBase("QuitConfirmPanel", parent, "Quit / Exit", new Vector2(780f, 440f));
 
             CreateLabel("ConfirmMsg", _panelQuitConfirm.transform,
-                "Apakah kamu yakin ingin keluar dari permainan Tambang Emas?", 24, FontStyle.Normal,
+                "Are you sure you want to quit the Gold Mine game?", 26, FontStyle.Normal,
                 new Color(0.97f, 0.93f, 0.84f), TextAnchor.MiddleCenter,
-                new Vector2(0f, 18f), new Vector2(620f, 90f), true);
+                new Vector2(0f, 20f), new Vector2(680f, 96f), true);
 
-            CreatePlankButton(_panelQuitConfirm.transform, "Ya, Keluar", PlankVariant.Danger, new Vector2(-145f, -110f), new Vector2(260f, 56f), 23, ConfirmQuitGame);
-            CreatePlankButton(_panelQuitConfirm.transform, "Batal", PlankVariant.Wood, new Vector2(145f, -110f), new Vector2(260f, 56f), 23, CloseSubPanel);
+            CreatePlankButton(_panelQuitConfirm.transform, "Yes, Quit", PlankVariant.Danger, new Vector2(-155f, -120f), new Vector2(280f, 60f), 24, ConfirmQuitGame);
+            CreatePlankButton(_panelQuitConfirm.transform, "Cancel", PlankVariant.Wood, new Vector2(155f, -120f), new Vector2(280f, 60f), 24, CloseSubPanel);
         }
 
         private void BuildToast(Transform parent)

@@ -13,7 +13,7 @@ namespace TambangEmas
         public static bool IsAnyPanelOpen { get; private set; }
 
         [Header("Identitas & Interaksi NPC")]
-        public string npcDisplayName = "Bos Mandor Tambang";
+        public string npcDisplayName = "Mine Foreman Boss";
         public float interactRadius = 2.35f;
         public float awarenessRadius = 6.0f;
         public float labelVisibleRadius = 8.5f;
@@ -91,6 +91,7 @@ namespace TambangEmas
 
             EnsureUnifiedBosParts();
             CacheBones();
+            if (npcDisplayName == "Bos Mandor Tambang") npcDisplayName = "Mine Foreman Boss";
 
             _homePos = transform.position;
             if (Physics.Raycast(_homePos + Vector3.up * 1.2f, Vector3.down, out RaycastHit hit, 3.0f, _groundMask, QueryTriggerInteraction.Ignore))
@@ -536,13 +537,13 @@ namespace TambangEmas
             {
                 GUIStyle promptStyle = new GUIStyle(GUI.skin.box)
                 {
-                    fontSize = 17,
+                    fontSize = 21,
                     fontStyle = FontStyle.Bold,
                     alignment = TextAnchor.MiddleCenter
                 };
                 promptStyle.normal.textColor = new Color(1f, 0.92f, 0.55f);
-                GUI.Box(new Rect(Screen.width * 0.5f - 240f, Screen.height - 140f, 480f, 40f),
-                    "[E] Bicara dengan Bos Mandor (Baca Instruksi)", promptStyle);
+                GUI.Box(new Rect(Screen.width * 0.5f - 290f, Screen.height - 150f, 580f, 52f),
+                    "[E] Talk to Mine Foreman (Read Instructions)", promptStyle);
             }
         }
 
@@ -557,12 +558,12 @@ namespace TambangEmas
             if (screenPos.z <= 0.1f) return;
 
             float guiY = Screen.height - screenPos.y;
-            float badgeW = 220f;
-            float badgeH = 30f;
+            float badgeW = 270f;
+            float badgeH = 36f;
 
             GUIStyle badgeStyle = new GUIStyle(GUI.skin.box)
             {
-                fontSize = 14,
+                fontSize = 17,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter
             };
@@ -578,98 +579,98 @@ namespace TambangEmas
 
             GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), _backdropTex);
 
-            float panelW = Mathf.Min(840f, Screen.width - 48f);
-            float panelH = Mathf.Min(610f, Screen.height - 44f);
+            float panelW = Mathf.Min(1020f, Screen.width - 40f);
+            float panelH = Mathf.Min(730f, Screen.height - 36f);
             float px = (Screen.width - panelW) * 0.5f;
             float py = (Screen.height - panelH) * 0.5f;
 
             GUI.DrawTexture(new Rect(px, py, panelW, panelH), _panelTex);
-            GUI.DrawTexture(new Rect(px, py, panelW, 56f), _headerTex);
+            GUI.DrawTexture(new Rect(px, py, panelW, 64f), _headerTex);
 
             var titleStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 23,
+                fontSize = 27,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter
             };
             titleStyle.normal.textColor = new Color(1f, 0.85f, 0.25f);
-            GUI.Label(new Rect(px + 16f, py + 8f, panelW - 32f, 40f),
-                "BOS MANDOR TAMBANG — PANEL INSTRUKSI & MISI", titleStyle);
+            GUI.Label(new Rect(px + 16f, py + 10f, panelW - 32f, 44f),
+                "MINE FOREMAN — INSTRUCTIONS & MISSION PANEL", titleStyle);
 
-            float bossBoxY = py + 68f;
-            float bossBoxH = 74f;
-            GUI.DrawTexture(new Rect(px + 20f, bossBoxY, panelW - 40f, bossBoxH), _cardTex);
+            float bossBoxY = py + 76f;
+            float bossBoxH = 88f;
+            GUI.DrawTexture(new Rect(px + 22f, bossBoxY, panelW - 44f, bossBoxH), _cardTex);
 
             var bossTitleStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 15,
+                fontSize = 18,
                 fontStyle = FontStyle.Bold
             };
             bossTitleStyle.normal.textColor = new Color(1f, 0.84f, 0.30f);
 
             var bodyStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 15,
+                fontSize = 18,
                 wordWrap = true
             };
             bodyStyle.normal.textColor = Color.white;
 
             string bossSpeech = GetCurrentBossSpeech();
-            GUI.Label(new Rect(px + 32f, bossBoxY + 6f, panelW - 64f, 24f), "Pesan Bos Mandor Saat Ini:", bossTitleStyle);
-            GUI.Label(new Rect(px + 32f, bossBoxY + 28f, panelW - 64f, 44f), bossSpeech, bodyStyle);
+            GUI.Label(new Rect(px + 36f, bossBoxY + 8f, panelW - 72f, 28f), "Current Message from Mine Foreman:", bossTitleStyle);
+            GUI.Label(new Rect(px + 36f, bossBoxY + 34f, panelW - 72f, 50f), bossSpeech, bodyStyle);
 
-            float guideY = bossBoxY + bossBoxH + 12f;
-            float guideH = panelH - (guideY - py) - 102f;
-            GUI.DrawTexture(new Rect(px + 20f, guideY, panelW - 40f, guideH), _cardTex);
+            float guideY = bossBoxY + bossBoxH + 14f;
+            float guideH = panelH - (guideY - py) - 114f;
+            GUI.DrawTexture(new Rect(px + 22f, guideY, panelW - 44f, guideH), _cardTex);
 
             var sectionHeaderStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 16,
+                fontSize = 19,
                 fontStyle = FontStyle.Bold
             };
             sectionHeaderStyle.normal.textColor = new Color(0.55f, 0.92f, 1f);
 
             var guideBodyStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 15,
+                fontSize = 18,
                 wordWrap = true,
                 richText = true
             };
             guideBodyStyle.normal.textColor = new Color(0.94f, 0.96f, 0.98f);
 
-            GUI.Label(new Rect(px + 32f, guideY + 8f, panelW - 64f, 26f), "Panduan Lengkap Penambangan:", sectionHeaderStyle);
+            GUI.Label(new Rect(px + 36f, guideY + 10f, panelW - 72f, 28f), "Complete Mining Guide:", sectionHeaderStyle);
 
             string instructions =
-                "<b>1. Baca Materi Elliptical Sentence:</b> Dekati buku di atas <b>Peti Logistik 2</b> (samping gubuk), tekan <b>[E]</b> untuk mempelajari materi sebelum menjawab soal.\n" +
-                "<b>2. Ambil Alat Gali:</b> Masuk ke <b>Pos Mandor Gubuk</b> (di sebelah Bos), dekati beliung lalu tekan <b>[E]</b>.\n" +
-                "<b>3. Naik & Turun Lift:</b> Tekan <b>[E]</b> di tuas merah Lift, masuk ke kabin lalu pilih lantai tujuan (Permukaan, Lapisan 1, 2, atau 3).\n" +
-                "<b>4. Gali & Jawab Soal untuk Ambil Emas:</b> Tekan <b>[F]</b> untuk menggali emas hingga muncul. Tekan <b>[E]</b> di dekat emas dan <b>jawab soal pilihan ganda dengan benar</b> agar emas bisa diambil.\n" +
-                "<b>5. Tukar Emas & Selesaikan Misi:</b> Bawa emas ke <b>Tempat Kerja Bengkel Tambang</b> (area kiri lapangan), tekan <b>[E]</b> untuk menukarkan menjadi poin (+100 emas biasa, +300 emas terbesar L3).\n" +
-                "<b>6. Waspada Bahaya & Medkit:</b> Hindari <b>jurang dalam</b> dan <b>hewan bawah tanah</b>. Jika nyawa berkurang, masuk ke <b>Bangunan Kantor Proyek</b> dan tekan <b>[E]</b> pada Medkit (+1 nyawa, tersedia 5 medkit).";
+                "<b>1. Read Elliptical Sentence Material:</b> Approach the book on <b>Logistics Crate 2</b> (beside the hut) and press <b>[E]</b> to study before answering questions.\n" +
+                "<b>2. Pick Up Mining Tool:</b> Enter the <b>Foreman Hut</b> (next to the Boss), approach the Pickaxe, and press <b>[E]</b>.\n" +
+                "<b>3. Ride the Elevator:</b> Press <b>[E]</b> at the red lift lever, enter the cabin, and pick your destination floor (Surface, Layer 1, 2, or 3).\n" +
+                "<b>4. Dig & Answer Quiz to Collect Gold:</b> Press <b>[F]</b> to dig until gold appears (2 spots per layer). Press <b>[E]</b> near gold and <b>answer correctly</b> to collect it.\n" +
+                "<b>5. Exchange Gold & Finish Mission:</b> Bring gold to the <b>Mine Workshop</b> (left yard area) and press <b>[E]</b> for points (+100 normal gold, +300 largest Layer 3 gold).\n" +
+                "<b>6. Watch Out for Hazards & Medkits:</b> Avoid <b>deep chasms</b> and fight off <b>underground creatures</b> using <b>[F]</b> with your Pickaxe. If low on health, enter the <b>Project Office Building</b> and press <b>[E]</b> on a Medkit (+1 HP, 5 available).";
 
-            GUI.Label(new Rect(px + 32f, guideY + 34f, panelW - 64f, guideH - 42f), instructions, guideBodyStyle);
+            GUI.Label(new Rect(px + 36f, guideY + 40f, panelW - 72f, guideH - 48f), instructions, guideBodyStyle);
 
-            float footerY = py + panelH - 84f;
+            float footerY = py + panelH - 96f;
             var ctrlStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 14,
+                fontSize = 17,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter
             };
             ctrlStyle.normal.textColor = new Color(0.85f, 0.90f, 0.96f);
-            GUI.Label(new Rect(px + 20f, footerY, panelW - 40f, 24f),
-                "Kontrol:  WASD = Gerak   |   Shift = Lari   |   Space = Lompat   |   Mouse = Kamera   |   F = Gali   |   E = Interaksi",
+            GUI.Label(new Rect(px + 20f, footerY, panelW - 40f, 28f),
+                "Controls:  WASD = Move   |   Shift = Sprint   |   Space = Jump   |   Mouse = Camera   |   F = Dig   |   E = Interact",
                 ctrlStyle);
 
-            float btnW = 260f;
-            float btnH = 42f;
+            float btnW = 310f;
+            float btnH = 48f;
             float btnX = px + (panelW - btnW) * 0.5f;
-            float btnY = footerY + 30f;
+            float btnY = footerY + 34f;
 
             GUI.DrawTexture(new Rect(btnX, btnY, btnW, btnH), _btnTex);
             var btnStyle = new GUIStyle(GUI.skin.button)
             {
-                fontSize = 17,
+                fontSize = 20,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter
             };
@@ -680,7 +681,7 @@ namespace TambangEmas
 
             Color prevBg = GUI.backgroundColor;
             GUI.backgroundColor = new Color(0.95f, 0.74f, 0.18f, 1f);
-            if (GUI.Button(new Rect(btnX, btnY, btnW, btnH), "Mengerti / Tutup [E]", btnStyle))
+            if (GUI.Button(new Rect(btnX, btnY, btnW, btnH), "Got It / Close [E]", btnStyle))
             {
                 SetPanelOpen(false);
             }
@@ -690,25 +691,25 @@ namespace TambangEmas
         private string GetCurrentBossSpeech()
         {
             if (_goldManager == null)
-                return "Selamat datang di tambang! Baca buku materi di Peti Logistik 2, ambil beliung di Pos Mandor Gubuk, lalu jawab soal untuk mengambil 6 emas.";
+                return "Welcome to the mine! Read the study book on Logistics Crate 2, grab the Pickaxe at the Foreman Hut, then answer quizzes to collect all 6 gold nuggets.";
 
             if (_goldManager.MissionCompleted)
-                return $"Kerja luar biasa! Semua {_goldManager.TotalValidGold} emas sudah ditukarkan. Total Poinmu: {_goldManager.ScorePoints}. Misi selesai!";
+                return $"Outstanding work! All {_goldManager.TotalValidGold} gold nuggets have been exchanged. Final Score: {_goldManager.ScorePoints}. Mission complete!";
 
             if (!EllipticalBookController.HasPlayerReadMaterial)
-                return "Sebelum menambang, bacalah dulu Buku Materi Elliptical Sentence di atas Peti Logistik 2 [E], lalu ambil Beliung di Pos Mandor Gubuk [E]!";
+                return "Before mining, read the Elliptical Sentence Study Book on Logistics Crate 2 [E], then pick up the Pickaxe at the Foreman Hut [E]!";
 
             if (!_goldManager.HasPickaxe())
-                return "Bagus sudah baca materinya! Sekarang masuk ke Pos Mandor Gubuk di sebelahku dan tekan [E] untuk mengambil Alat Gali (Beliung).";
+                return "Nice job studying the material! Now step into the Foreman Hut beside me and press [E] to pick up your Mining Tool (Pickaxe).";
 
             if (_goldManager.AllGoldCollected)
-                return $"Hebat! Semua {_goldManager.TotalValidGold} emas sudah kamu kumpulkan ({_goldManager.CarriedGoldCount} di tas). Segera tukarkan di Tempat Kerja Bengkel Tambang!";
+                return $"Great work! All {_goldManager.TotalValidGold} gold nuggets are collected ({_goldManager.CarriedGoldCount} in bag). Exchange them at the Mine Workshop!";
 
             string req = _goldManager.CurrentBossRequest;
             if (!string.IsNullOrEmpty(req))
-                return $"{req}  (Ditukar: {_goldManager.DeliveredGoldCount}/{_goldManager.TotalValidGold} | Tas: {_goldManager.CarriedGoldCount})";
+                return $"{req}  (Exchanged: {_goldManager.DeliveredGoldCount}/{_goldManager.TotalValidGold} | Bag: {_goldManager.CarriedGoldCount})";
 
-            return $"Beliung sudah siap! Turun ke Lapisan 1–3, gali emas, jawab soal dengan benar untuk mengambilnya ({_goldManager.DeliveredGoldCount}/{_goldManager.TotalValidGold} ditukar).";
+            return $"Pickaxe ready! Head down to Layers 1–3, dig gold, and answer quizzes correctly to collect them ({_goldManager.DeliveredGoldCount}/{_goldManager.TotalValidGold} exchanged).";
         }
     }
 }

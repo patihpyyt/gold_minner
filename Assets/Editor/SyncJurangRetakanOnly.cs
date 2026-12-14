@@ -479,10 +479,48 @@ namespace TambangEmas.Editor
                 gdm.creatureSpawnInterval = 3.0f;
                 gdm.creatureActiveDuration = 3.5f;
                 gdm.randomizeGoldPerLayer = true;
+                gdm.bossRequests = new string[]
+                {
+                    "Boss: \"Before the first gold appears, answer first!\"",
+                    "Boss: \"Nice! One more gold spot in Layer 1.\"",
+                    "Boss: \"Head down to Layer 2. Watch out for scorpions!\"",
+                    "Boss: \"Still in Layer 2, find the second gold vein.\"",
+                    "Boss: \"Layer 3! Stay sharp, traps are trickier here.\"",
+                    "Boss: \"THIS IS THE BIGGEST ONE! Answer right to claim it!\""
+                };
                 EditorUtility.SetDirty(gdm);
             }
 
-            Debug.Log($"[SyncJurang] Simplified cave obstacles ({disabledCount} secondary objects disabled, creatureSpawnCount=3).");
+            var bossNpc = UnityEngine.Object.FindAnyObjectByType<BossNpcController>();
+            if (bossNpc != null)
+            {
+                bossNpc.npcDisplayName = "Mine Foreman Boss";
+                EditorUtility.SetDirty(bossNpc);
+            }
+
+            var liftSys = UnityEngine.Object.FindAnyObjectByType<LiftElevatorSystem>();
+            if (liftSys != null)
+            {
+                liftSys.floorNames = new string[]
+                {
+                    "Surface",
+                    "Layer 1 (Upper Mine)",
+                    "Layer 2 (Middle Mine)",
+                    "Layer 3 (Deepest Mine)"
+                };
+                if (liftSys.stations != null)
+                {
+                    string[] engLabels = { "Surface", "Layer 1", "Layer 2", "Layer 3" };
+                    foreach (var st in liftSys.stations)
+                    {
+                        if (st != null && st.floorIndex >= 0 && st.floorIndex < engLabels.Length)
+                            st.label = engLabels[st.floorIndex];
+                    }
+                }
+                EditorUtility.SetDirty(liftSys);
+            }
+
+            Debug.Log($"[SyncJurang] Simplified cave obstacles ({disabledCount} secondary objects disabled, creatureSpawnCount=3) & translated scene text to English.");
         }
     }
 }

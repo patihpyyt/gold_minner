@@ -176,7 +176,7 @@ namespace TambangEmas
             }
         }
 
-        private void TriggerJurangDeath(string title = "KAMU JATUH KE JURANG!", string subtitle = "Karakter mati — Mengulang permainan...")
+        private void TriggerJurangDeath(string title = "YOU FELL INTO THE CHASM!", string subtitle = "Character died — Restarting game...")
         {
             if (_isDying) return;
             _isDying = true;
@@ -226,7 +226,7 @@ namespace TambangEmas
 
             var titleStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 42,
+                fontSize = 52,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter
             };
@@ -234,14 +234,14 @@ namespace TambangEmas
 
             var subStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 22,
+                fontSize = 26,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter
             };
             subStyle.normal.textColor = Color.white;
 
-            GUI.Label(new Rect(0, Screen.height * 0.42f - 40f, Screen.width, 60f), _deathTitle, titleStyle);
-            GUI.Label(new Rect(0, Screen.height * 0.42f + 26f, Screen.width, 40f), _deathSubtitle, subStyle);
+            GUI.Label(new Rect(0, Screen.height * 0.42f - 48f, Screen.width, 70f), _deathTitle, titleStyle);
+            GUI.Label(new Rect(0, Screen.height * 0.42f + 28f, Screen.width, 46f), _deathSubtitle, subStyle);
         }
     }
 }

@@ -104,19 +104,19 @@ public class LiftController : MonoBehaviour
         string t = null;
         if (!_moving)
         {
-            if (_nearButton) t = _doorOpen ? "Tekan E untuk menutup pintu lift" : "Tekan E untuk membuka pintu lift";
-            else if (_inside && !_doorOpen) t = "Buka pintu dulu lewat tuas di luar";
+            if (_nearButton) t = _doorOpen ? "Press [E] to close elevator door" : "Press [E] to open elevator door";
+            else if (_inside && !_doorOpen) t = "Open the door using the outside lever first";
         }
-        if (t != null) GUI.Label(new Rect(0, Screen.height - 120, Screen.width, 60), t, style);
+        if (t != null) GUI.Label(new Rect(0, Screen.height - 130, Screen.width, 60), t, style);
 
         if (showDebug)
         {
             var small = new GUIStyle(GUI.skin.label) { fontSize = 20 };
             small.normal.textColor = Color.yellow;
             GUI.Label(new Rect(20, 20, 900, 30),
-                "Lift | zona: " + (_inside ? "DI DALAM" : "di luar") +
-                " | pintu: " + (_doorOpen ? "terbuka" : "tertutup") +
-                " | lantai: " + _currentStop, small);
+                "Elevator | zone: " + (_inside ? "INSIDE" : "outside") +
+                " | door: " + (_doorOpen ? "open" : "closed") +
+                " | floor: " + _currentStop, small);
         }
     }
 
