@@ -1266,7 +1266,7 @@ namespace TambangEmas
                 "MISSION OBJECTIVES\n" +
                 "1. Pick up the mining tool (Pickaxe) at the Foreman Hut first.\n" +
                 "2. Take the Elevator down to Layers 1, 2, and 3 to find 2 gold spots per layer.\n" +
-                "3. Watch out for deep chasms and underground creatures before the tunnels!\n" +
+                "3. Each layer has a unique hazard: L1 = Cave Creatures ([F] to fight), L2 = Falling Rocks, L3 = Magma Fissures & Crystal Shockwaves ([Space] to jump / [F] to smash)!\n" +
                 "4. Collect all gold & exchange them at the Mine Workshop.";
 
             CreateLabel("GuideText", _panelHowToPlay.transform, guide, 23, FontStyle.Normal,

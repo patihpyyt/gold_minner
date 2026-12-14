@@ -19,10 +19,10 @@ public class GoldDigManager : MonoBehaviour
     {
         "Boss: \"Before the first gold appears, answer first!\"",
         "Boss: \"Nice! One more gold spot in Layer 1.\"",
-        "Boss: \"Head down to Layer 2. Watch out for scorpions!\"",
-        "Boss: \"Still in Layer 2, find the second gold vein.\"",
-        "Boss: \"Layer 3! Stay sharp, traps are trickier here.\"",
-        "Boss: \"THIS IS THE BIGGEST ONE! Answer right to claim it!\""
+        "Boss: \"Layer 2 (Medium): Watch out for falling cave rocks!\"",
+        "Boss: \"Still in Layer 2—dodge red floor rings & grab gold #2!\"",
+        "Boss: \"Layer 3 (Hard): Magma fissures & crystal shockwaves! Jump [Space]!\"",
+        "Boss: \"LARGEST GOLD! Dodge hazards & answer right to claim it!\""
     };
 
     [Header("Menggali & Mengambil Emas")]
@@ -71,15 +71,15 @@ public class GoldDigManager : MonoBehaviour
     public GameObject[] creaturePrefabs;
     [Tooltip("Perbesaran ukuran ular & kalajengking.")]
     public float creatureScaleMultiplier = 1.85f;
-    [Tooltip("Jumlah hewan maksimal yang muncul per tahap emas (dibatasi agar tidak terlalu ramai).")]
-    public int creatureSpawnCount = 3;
+    [Tooltip("Jumlah hewan maksimal yang muncul per lapisan (dibatasi 1-2 ekor agar tidak terlalu banyak).")]
+    public int creatureSpawnCount = 2;
     [Tooltip("Jarak sebar posisi kemunculan hewan di sekitar area sebelum lorong.")]
     public float creatureSpreadRadius = 3.8f;
     public float creatureMoveSpeed = 2.2f;
     public float creatureAttackRange = 1.75f;
     public float creatureEmergenceDuration = 0.45f;
     public float creatureActiveDuration = 3.5f;
-    public float creatureSpawnInterval = 3.0f;
+    public float creatureSpawnInterval = 5.5f;
 
     [Header("Serang & Bunuh Hewan Pakai Beliung")]
     public int creatureHitsToKill = 2;
@@ -88,6 +88,7 @@ public class GoldDigManager : MonoBehaviour
 
     private Transform _player, _cam;
     private TambangEmas.PlayerMinerController _pmc;
+    private TambangEmas.LayerHazardsController _layerHazards;
     private float _surfaceStartY;
     private Vector3[] _pos, _orig, _scale;
     private bool[] _valid, _revealed, _collected;
@@ -102,8 +103,14 @@ public class GoldDigManager : MonoBehaviour
         private int _deliveredGoldCount, _scorePoints;
         private bool _swinging, _done, _dead, _missionCompleted;
 
+        public bool IsDead => _dead;
         public int ActiveRandomSeed { get; private set; }
         public bool IsMissionCompleted => _missionCompleted;
+
+        public int GetPlayerPreTunnelLayerAny(out float floorY, out float tunnelStartZ) => GetPlayerPreTunnelLayer(out floorY, out tunnelStartZ);
+        public void AddBonusScore(int pts) { if (pts > 0) _scorePoints += pts; }
+        public void DamagePlayerFromHazard(int amount, string sourceName) => DamagePlayerHearts(amount, sourceName);
+        public void SpawnBurstSparks(Vector3 origin, Color col, int count) => StartCoroutine(SpawnCombatSparksRoutine(origin, col, count, 4.0f));
 
         public void ExportSaveState(out int score, out int delivered, out int carried, out int carriedPts,
             out int revealedMask, out int collectedMask, out int currentIdx)
@@ -388,18 +395,22 @@ public class GoldDigManager : MonoBehaviour
 
         SkipInvalid();
 
-        if (bossRequests == null || bossRequests.Length == 0 || bossRequests[0].StartsWith("Bos:"))
+        if (bossRequests == null || bossRequests.Length == 0 || bossRequests[0].StartsWith("Bos:") || bossRequests[2].Contains("scorpions"))
         {
             bossRequests = new string[]
             {
                 "Boss: \"Before the first gold appears, answer first!\"",
                 "Boss: \"Nice! One more gold spot in Layer 1.\"",
-                "Boss: \"Head down to Layer 2. Watch out for scorpions!\"",
-                "Boss: \"Still in Layer 2, find the second gold vein.\"",
-                "Boss: \"Layer 3! Stay sharp, traps are trickier here.\"",
-                "Boss: \"THIS IS THE BIGGEST ONE! Answer right to claim it!\""
+                "Boss: \"Layer 2 (Medium): Watch out for falling cave rocks!\"",
+                "Boss: \"Still in Layer 2—dodge red floor rings & grab gold #2!\"",
+                "Boss: \"Layer 3 (Hard): Magma fissures & crystal shockwaves! Jump [Space]!\"",
+                "Boss: \"LARGEST GOLD! Dodge hazards & answer right to claim it!\""
             };
         }
+
+        _layerHazards = GetComponent<TambangEmas.LayerHazardsController>();
+        if (_layerHazards == null) _layerHazards = gameObject.AddComponent<TambangEmas.LayerHazardsController>();
+        _layerHazards.Init(this, _player);
 
         if (!HasPickaxe())
         {
@@ -872,18 +883,19 @@ public class GoldDigManager : MonoBehaviour
         if (_player == null || _dead) return;
 
         int preTunnelLayer = GetPlayerPreTunnelLayer(out float floorY, out float tunnelStartZ);
-        if (preTunnelLayer >= 0)
+        // Hewan bawah tanah HANYA untuk Lapisan 1 (index 0). Lapisan 2 & 3 punya tantangan tersendiri di LayerHazardsController.
+        if (preTunnelLayer == 0)
         {
             _wasUnderground = true;
-            if (_activePreTunnelLayer != preTunnelLayer)
+            if (_activePreTunnelLayer != 0)
             {
-                _activePreTunnelLayer = preTunnelLayer;
-                BeginLayerCreatureSpawning(preTunnelLayer, floorY, tunnelStartZ);
+                _activePreTunnelLayer = 0;
+                BeginLayerCreatureSpawning(0, floorY, tunnelStartZ);
             }
         }
         else
         {
-            _wasUnderground = false;
+            _wasUnderground = preTunnelLayer > 0;
             if (_activePreTunnelLayer != -1)
             {
                 _activePreTunnelLayer = -1;
@@ -897,7 +909,7 @@ public class GoldDigManager : MonoBehaviour
             }
         }
 
-        UpdateCreaturesAttackAndChase(preTunnelLayer, floorY, tunnelStartZ);
+        UpdateCreaturesAttackAndChase(preTunnelLayer == 0 ? 0 : -1, floorY, tunnelStartZ);
 
         if (_quizOpen)
         {
@@ -929,7 +941,8 @@ public class GoldDigManager : MonoBehaviour
             }
         }
 
-        if (_done && _activeCreatures.Count == 0) return;
+        bool hasHazardNearby = _layerHazards != null && _layerHazards.HasNearbyBreakableHazard(_player.position, Mathf.Max(digRange, creatureHitRange), out _, out _);
+        if (_done && _activeCreatures.Count == 0 && !hasHazardNearby) return;
         if (kb.fKey.wasPressedThisFrame && !_swinging)
         {
             if (!HasPickaxe())
@@ -1005,25 +1018,25 @@ public class GoldDigManager : MonoBehaviour
         }
     }
 
-    // ---------- Hewan Bawah Tanah: Muncul 5-6 Kali Per Lapisan Sebelum Lorong Emas ----------
+    // ---------- Hewan Bawah Tanah: Khusus Lapisan 1 (Awal), maksimal 1-2 ekor ----------
     private void BeginLayerCreatureSpawning(int layer, float floorY, float tunnelStartZ)
     {
         if (_spawnLoopCoroutine != null) StopCoroutine(_spawnLoopCoroutine);
         RemoveAllCreatures();
 
-        int maxSpawns = Mathf.Clamp(creatureSpawnCount, 2, 3);
+        if (layer != 0) return;
+        int maxSpawns = Mathf.Clamp(creatureSpawnCount, 1, 2);
         if (!_dead && _layerSpawnedCount[layer] < maxSpawns)
             _spawnLoopCoroutine = StartCoroutine(CreatureLayerSpawnRoutine(layer, floorY, tunnelStartZ, maxSpawns));
     }
 
     private IEnumerator CreatureLayerSpawnRoutine(int layer, float floorY, float tunnelStartZ, int maxSpawns)
     {
-        yield return new WaitForSeconds(0.55f);
+        yield return new WaitForSeconds(1.25f);
 
         while (!_dead && _activePreTunnelLayer == layer && _layerSpawnedCount[layer] < maxSpawns)
         {
-            // Batasi maksimal 1 hewan aktif bersamaan agar rintangan tidak terlalu ramai
-            if (_activeCreatures.Count < 1 && _player != null &&
+            if (_activeCreatures.Count == 0 && _player != null &&
                 TryFindPreTunnelSpawnPoint(_player.position, floorY, tunnelStartZ, _layerSpawnedCount[layer] + layer * 7, out Vector3 groundPos))
             {
                 int seed = layer * 10 + _layerSpawnedCount[layer];
@@ -1033,8 +1046,21 @@ public class GoldDigManager : MonoBehaviour
                     Say($"Watch out! Underground creature emerging in Layer {layer + 1} before the tunnel!", 2.8f);
                 }
                 StartCoroutine(EmergeSingleCreature(groundPos, layer, floorY, seed));
+
+                // Tunggu hewan selesai / dibunuh dulu, lalu beri jeda santai sebelum muncul lagi (jika masih ada kuota)
+                while (!_dead && _activePreTunnelLayer == layer && _activeCreatures.Count > 0)
+                {
+                    yield return null;
+                }
+                if (_layerSpawnedCount[layer] < maxSpawns)
+                {
+                    yield return new WaitForSeconds(Mathf.Max(4.5f, creatureSpawnInterval));
+                }
             }
-            yield return new WaitForSeconds(Mathf.Clamp(creatureSpawnInterval, 2.4f, 3.6f));
+            else
+            {
+                yield return new WaitForSeconds(1.5f);
+            }
         }
         _spawnLoopCoroutine = null;
     }
@@ -1271,10 +1297,15 @@ public class GoldDigManager : MonoBehaviour
     {
         _swinging = true;
         int preCreature = FindHittableCreatureIndex(_player.position, Mathf.Max(digRange, creatureHitRange));
-        int preTarget = preCreature < 0 ? FindDiggableGoldIndex(_player.position, Mathf.Max(digRange, 2.8f)) : -1;
+        Transform hazardTarget = null;
+        if (preCreature < 0 && _layerHazards != null)
+        {
+            _layerHazards.HasNearbyBreakableHazard(_player.position, Mathf.Max(digRange, creatureHitRange), out hazardTarget, out _);
+        }
+        int preTarget = (preCreature < 0 && hazardTarget == null) ? FindDiggableGoldIndex(_player.position, Mathf.Max(digRange, 2.8f)) : -1;
         Transform targetTf = (preCreature >= 0 && preCreature < _activeCreatures.Count && _activeCreatures[preCreature] != null)
             ? _activeCreatures[preCreature].transform
-            : ((preTarget >= 0 && preTarget < goldItems.Length) ? goldItems[preTarget] : null);
+            : (hazardTarget != null ? hazardTarget : ((preTarget >= 0 && preTarget < goldItems.Length) ? goldItems[preTarget] : null));
         if (_pmc != null) _pmc.PlayMiningDig(targetTf, 0.77f);
 
         // 1. Ancang-ancang menarik beliung ke atas belakang
@@ -1300,7 +1331,7 @@ public class GoldDigManager : MonoBehaviour
         if (pickaxeHolder != null) pickaxeHolder.swingAngle = b;
     }
 
-    // ---------- Logika gali & pukul hewan pakai beliung ----------
+    // ---------- Logika gali, pukul hewan & hancurkan rintangan pakai beliung ----------
     private void Hit()
     {
         if (_dead) return;
@@ -1312,6 +1343,11 @@ public class GoldDigManager : MonoBehaviour
             GameObject c = _activeCreatures[creatureIdx];
             Vector3 creatureHitPos = c != null ? (c.transform.position + Vector3.up * 0.32f) : (p + _player.forward * 1.1f);
             DamageOrKillCreature(creatureIdx, creatureHitPos);
+            return;
+        }
+
+        if (_layerHazards != null && _layerHazards.TryHitHazardWithPickaxe(p, Mathf.Max(digRange, creatureHitRange)))
+        {
             return;
         }
 
@@ -1425,7 +1461,7 @@ public class GoldDigManager : MonoBehaviour
                 }
             }
 
-            StartCoroutine(SpawnCombatSparks(hitPoint, false));
+            StartCoroutine(SpawnCombatSparksRoutine(hitPoint, new Color(1f, 0.72f, 0.16f), 10, 3.0f));
             Say($"Struck {cName}! ({anim.maxHp - anim.hp}/{anim.maxHp}) — Strike again [F]!", 2.2f);
         }
         else
@@ -1437,7 +1473,7 @@ public class GoldDigManager : MonoBehaviour
             if (mound != null) _activeMounds.Remove(mound);
 
             _scorePoints += pointsPerCreatureKill;
-            StartCoroutine(SpawnCombatSparks(hitPoint, true));
+            StartCoroutine(SpawnCombatSparksRoutine(hitPoint, new Color(1f, 0.35f, 0.10f), 18, 4.4f));
             StartCoroutine(PlayCreatureDeathEffect(creature, mound));
             Say($"Killed {cName} with Pickaxe! (+{pointsPerCreatureKill} Pts)", 3.0f);
         }
@@ -1475,17 +1511,15 @@ public class GoldDigManager : MonoBehaviour
         if (mound != null) Destroy(mound);
     }
 
-    private IEnumerator SpawnCombatSparks(Vector3 origin, bool isKill)
+    private IEnumerator SpawnCombatSparksRoutine(Vector3 origin, Color col, int count, float maxSpeed)
     {
         Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
         var sparkMat = new Material(sh);
-        Color col = isKill ? new Color(1f, 0.35f, 0.10f) : new Color(1f, 0.72f, 0.16f);
         sparkMat.color = col;
         if (sparkMat.HasProperty("_BaseColor")) sparkMat.SetColor("_BaseColor", col);
         sparkMat.EnableKeyword("_EMISSION");
         if (sparkMat.HasProperty("_EmissionColor")) sparkMat.SetColor("_EmissionColor", col * 2.0f);
 
-        int count = isKill ? 18 : 10;
         var parts = new Transform[count];
         var vels = new Vector3[count];
         var baseScales = new Vector3[count];
@@ -1496,14 +1530,14 @@ public class GoldDigManager : MonoBehaviour
             var c = go.GetComponent<Collider>();
             if (c != null) Destroy(c);
             go.transform.position = origin + new Vector3(Random.Range(-0.18f, 0.18f), 0.10f, Random.Range(-0.18f, 0.18f));
-            float sz = isKill ? Random.Range(0.07f, 0.14f) : Random.Range(0.05f, 0.10f);
+            float sz = count >= 14 ? Random.Range(0.07f, 0.14f) : Random.Range(0.05f, 0.10f);
             baseScales[k] = Vector3.one * sz;
             go.transform.localScale = baseScales[k];
             go.GetComponent<Renderer>().sharedMaterial = sparkMat;
 
             float ang = Random.Range(0f, Mathf.PI * 2f);
-            float spd = Random.Range(1.6f, isKill ? 4.4f : 3.0f);
-            vels[k] = new Vector3(Mathf.Cos(ang) * spd, Random.Range(2.2f, isKill ? 5.0f : 3.6f), Mathf.Sin(ang) * spd);
+            float spd = Random.Range(1.6f, maxSpeed);
+            vels[k] = new Vector3(Mathf.Cos(ang) * spd, Random.Range(2.2f, maxSpeed + 0.6f), Mathf.Sin(ang) * spd);
             parts[k] = go.transform;
         }
 
@@ -2040,6 +2074,10 @@ public class GoldDigManager : MonoBehaviour
                 var cAnim = _activeCreatures[nearCreatureIdx].GetComponent<TambangEmas.UndergroundCreatureAnim>();
                 string cName = cAnim != null ? cAnim.displayName : "Creature";
                 DrawActionPrompt($"[F] Strike {cName} with Pickaxe!");
+            }
+            else if (_layerHazards != null && _layerHazards.HasNearbyBreakableHazard(_player.position, Mathf.Max(digRange, creatureHitRange) + 0.65f, out _, out string hazPrompt))
+            {
+                DrawActionPrompt(hazPrompt);
             }
         }
 

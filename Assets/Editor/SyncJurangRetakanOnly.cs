@@ -475,18 +475,18 @@ namespace TambangEmas.Editor
             var gdm = UnityEngine.Object.FindAnyObjectByType<GoldDigManager>();
             if (gdm != null)
             {
-                gdm.creatureSpawnCount = 3;
-                gdm.creatureSpawnInterval = 3.0f;
+                gdm.creatureSpawnCount = 2;
+                gdm.creatureSpawnInterval = 5.5f;
                 gdm.creatureActiveDuration = 3.5f;
                 gdm.randomizeGoldPerLayer = true;
                 gdm.bossRequests = new string[]
                 {
                     "Boss: \"Before the first gold appears, answer first!\"",
                     "Boss: \"Nice! One more gold spot in Layer 1.\"",
-                    "Boss: \"Head down to Layer 2. Watch out for scorpions!\"",
-                    "Boss: \"Still in Layer 2, find the second gold vein.\"",
-                    "Boss: \"Layer 3! Stay sharp, traps are trickier here.\"",
-                    "Boss: \"THIS IS THE BIGGEST ONE! Answer right to claim it!\""
+                    "Boss: \"Layer 2 (Medium): Watch out for falling cave rocks!\"",
+                    "Boss: \"Still in Layer 2—dodge red floor rings & grab gold #2!\"",
+                    "Boss: \"Layer 3 (Hard): Magma fissures & crystal shockwaves! Jump [Space]!\"",
+                    "Boss: \"LARGEST GOLD! Dodge hazards & answer right to claim it!\""
                 };
                 EditorUtility.SetDirty(gdm);
             }

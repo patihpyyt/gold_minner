@@ -646,7 +646,7 @@ namespace TambangEmas
                 "<b>3. Ride the Elevator:</b> Press <b>[E]</b> at the red lift lever, enter the cabin, and pick your destination floor (Surface, Layer 1, 2, or 3).\n" +
                 "<b>4. Dig & Answer Quiz to Collect Gold:</b> Press <b>[F]</b> to dig until gold appears (2 spots per layer). Press <b>[E]</b> near gold and <b>answer correctly</b> to collect it.\n" +
                 "<b>5. Exchange Gold & Finish Mission:</b> Bring gold to the <b>Mine Workshop</b> (left yard area) and press <b>[E]</b> for points (+100 normal gold, +300 largest Layer 3 gold).\n" +
-                "<b>6. Watch Out for Hazards & Medkits:</b> Avoid <b>deep chasms</b> and fight off <b>underground creatures</b> using <b>[F]</b> with your Pickaxe. If low on health, enter the <b>Project Office Building</b> and press <b>[E]</b> on a Medkit (+1 HP, 5 available).";
+                "<b>6. Layer Challenges & Medkits:</b> Avoid <b>deep chasms</b>! Each layer has a unique challenge: <b>L1 (Easy)</b> has cave creatures ([F] to strike), <b>L2 (Medium)</b> has falling cave rocks, and <b>L3 (Hard)</b> has magma fissures & crystal shockwaves (jump with [Space] or smash with [F]). Heal with Medkits at the <b>Project Office</b> (+1 HP).";
 
             GUI.Label(new Rect(px + 36f, guideY + 40f, panelW - 72f, guideH - 48f), instructions, guideBodyStyle);
 
