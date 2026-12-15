@@ -51,6 +51,10 @@ namespace TambangEmas
         private float _digTimer;
         private bool _isRidingLift;
         private bool _inputBlocked;
+        private float _externalSpeedMult = 1f;
+        private Vector3 _externalPushVel;
+        private float _externalModTimer;
+        private float _cameraTremorIntensity;
 
         public bool IsPullingLever => _pullTimer > 0f;
         public bool IsMining => _digTimer > 0f;
@@ -161,6 +165,22 @@ namespace TambangEmas
             if (riding)
             {
                 _verticalVelocity = 0f;
+            }
+        }
+
+        public void ApplySurfaceHazardEffect(float speedMultiplier, Vector3 pushVelocity, float duration = 0.15f)
+        {
+            _externalSpeedMult = Mathf.Clamp(speedMultiplier, 0.35f, 1f);
+            _externalPushVel = pushVelocity;
+            _externalModTimer = Mathf.Max(_externalModTimer, duration);
+        }
+
+        public void PushOutOfObstacle(Vector3 worldDelta)
+        {
+            if (_controller != null && _controller.enabled && worldDelta.sqrMagnitude > 0.00001f)
+            {
+                _controller.Move(worldDelta);
+                Physics.SyncTransforms();
             }
         }
 
@@ -380,9 +400,20 @@ namespace TambangEmas
             if (kb.wKey.isPressed || kb.upArrowKey.isPressed) moveZ += 1f;
             if (kb.sKey.isPressed || kb.downArrowKey.isPressed) moveZ -= 1f;
 
+            if (_externalModTimer > 0f)
+            {
+                _externalModTimer = Mathf.Max(0f, _externalModTimer - Time.deltaTime);
+                if (_externalModTimer <= 0f)
+                {
+                    _externalSpeedMult = 1f;
+                    _externalPushVel = Vector3.zero;
+                }
+            }
+
             Vector3 inputDir = new Vector3(moveX, 0f, moveZ).normalized;
             bool isSprinting = kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed;
-            float targetSpeed = inputDir.sqrMagnitude > 0.01f ? (isSprinting ? sprintSpeed : walkSpeed) : 0f;
+            float baseSpeed = inputDir.sqrMagnitude > 0.01f ? (isSprinting ? sprintSpeed : walkSpeed) : 0f;
+            float targetSpeed = baseSpeed * _externalSpeedMult;
 
             Vector3 moveVector = Vector3.zero;
             if (inputDir.sqrMagnitude > 0.01f)
@@ -394,6 +425,10 @@ namespace TambangEmas
 
                 Vector3 moveDir = Quaternion.Euler(0f, targetAngle, 0f) * Vector3.forward;
                 moveVector = moveDir.normalized * targetSpeed;
+            }
+            if (_externalModTimer > 0f)
+            {
+                moveVector += _externalPushVel;
             }
 
             // Lompat hanya 1x per tekanan tombol Space saat menyentuh tanah (nonaktif saat lift sedang bergerak!)
@@ -420,6 +455,11 @@ namespace TambangEmas
             }
         }
 
+        public void SetCameraTremor(float intensity)
+        {
+            _cameraTremorIntensity = Mathf.Clamp01(intensity);
+        }
+
         private void UpdateCamera()
         {
             if (cameraTransform == null) return;
@@ -444,6 +484,17 @@ namespace TambangEmas
 
             cameraTransform.position = pivot + desiredOffset.normalized * dist;
             cameraTransform.LookAt(pivot);
+
+            if (_cameraTremorIntensity > 0.001f)
+            {
+                float shakeAmp = 0.045f * _cameraTremorIntensity;
+                Vector3 tremorOffset = new Vector3(
+                    (Mathf.PerlinNoise(Time.time * 28f, 1.1f) - 0.5f) * 2f * shakeAmp,
+                    (Mathf.PerlinNoise(2.3f, Time.time * 31f) - 0.5f) * 2f * shakeAmp,
+                    0f
+                );
+                cameraTransform.position += cameraTransform.TransformVector(tremorOffset);
+            }
         }
 
         private static void SetLayerRecursively(GameObject obj, int layer)

@@ -41,6 +41,7 @@ public class PickaxeHolder : MonoBehaviour
     public bool startEquipped = false;
 
     [HideInInspector] public float swingAngle;   // diisi oleh GoldDigManager
+    [HideInInspector] public Transform overrideCharacterRoot; // dipakai untuk karakter clone di Main Menu 3D
 
     public bool HasPickaxe => _equipped;
     public bool IsAttached => _attached;
@@ -112,15 +113,29 @@ public class PickaxeHolder : MonoBehaviour
 
     private bool Attach()
     {
-        var pmc = FindAnyObjectByType<TambangEmas.PlayerMinerController>();
-        if (pmc == null || pickaxe == null)
+        if (pickaxe == null)
         {
-            Debug.LogError("[Beliung] Pemain atau beliung belum terisi");
+            Debug.LogError("[Beliung] Beliung belum terisi");
             return false;
         }
-        _player = pmc.transform;
 
-        var anim = pmc.GetComponentInChildren<Animator>();
+        Animator anim = null;
+        if (overrideCharacterRoot != null)
+        {
+            _player = overrideCharacterRoot;
+            anim = overrideCharacterRoot.GetComponentInChildren<Animator>();
+        }
+        else
+        {
+            var pmc = FindAnyObjectByType<TambangEmas.PlayerMinerController>();
+            if (pmc == null)
+            {
+                Debug.LogError("[Beliung] Pemain atau beliung belum terisi");
+                return false;
+            }
+            _player = pmc.transform;
+            anim = pmc.GetComponentInChildren<Animator>();
+        }
         if (anim == null || !anim.isHuman)
         {
             Debug.LogError("[Beliung] Model bukan Humanoid");

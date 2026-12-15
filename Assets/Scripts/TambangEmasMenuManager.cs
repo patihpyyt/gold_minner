@@ -75,6 +75,7 @@ namespace TambangEmas
         private MenuState _state = MenuState.MainMenu;
         private SubPanel _subPanel = SubPanel.None;
         private bool _openedSubFromPause;
+        private bool _subReturnToSettings;
         private bool _winTriggered;
         private float _runElapsedSeconds;
         private float _autoSaveTimer;
@@ -109,6 +110,8 @@ namespace TambangEmas
 
         // UI Canvas & Sprites
         private Font _uiFont;
+        private Font _titleFont;
+        private Font _goldButtonFont;
         private Canvas _canvas;
         private GameObject _rootBackdrop;
         private GameObject _gameplayHudGroup;
@@ -141,10 +144,21 @@ namespace TambangEmas
         private GameObject _winBestBadge;
 
         // Sprites
+        private Sprite _blackGradientSprite;
+        private Sprite _sleekBrassSprite, _sleekDarkSprite, _sleekDangerSprite;
         private Sprite _bgCaveSprite, _woodBeamSprite, _lanternSprite, _lanternGlowSprite;
         private Sprite _crystalSprite, _goldPileSprite, _signboardSprite, _chainSprite;
         private Sprite _plankBrassSprite, _plankWoodSprite, _plankDangerSprite;
         private Sprite _solidSprite, _circleKnobSprite;
+
+        // Live 3D Main Menu Diorama (menggunakan karakter 3D, beliung, rel, gerobak & emas asli dari scene)
+        private GameObject _menuDioramaRoot;
+        private Camera _menuDioramaCam;
+        private Camera _gameplayMainCam;
+        private Light _dioramaLanternLight;
+        private float _dioramaLanternBaseIntensity = 5.5f;
+        private Vector3 _dioramaCamBasePos;
+        private Quaternion _dioramaCamBaseRot;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void EnsureMenuManagerExistsOnSceneLoad()
@@ -263,6 +277,8 @@ namespace TambangEmas
                 }
             }
 
+            // Main Menu 3D Diorama dibiarkan diam/statis sesuai permintaan (tanpa animasi bergerak)
+
             // Pastikan suara suasana gua lebih terasa saat di bawah tanah
             if (_ambienceSource != null)
             {
@@ -282,6 +298,7 @@ namespace TambangEmas
             Time.timeScale = 0f;
 
             SetGameplayControlsPaused(true);
+            SetDioramaActive(true);
             RefreshContinueButton();
 
             _canvas.gameObject.SetActive(true);
@@ -302,6 +319,7 @@ namespace TambangEmas
             _escCooldownUntil = Time.unscaledTime + 0.25f;
 
             HideAllSubPanels();
+            SetDioramaActive(false);
             _rootBackdrop.SetActive(false);
             _mainMenuGroup.SetActive(false);
             _pauseGroup.SetActive(false);
@@ -322,6 +340,7 @@ namespace TambangEmas
 
             SaveCurrentProgress();
             SetGameplayControlsPaused(true);
+            SetDioramaActive(false);
 
             _canvas.gameObject.SetActive(true);
             _rootBackdrop.SetActive(false);
@@ -377,6 +396,7 @@ namespace TambangEmas
             if (_winBestBadge != null) _winBestBadge.SetActive(stars == 3);
 
             _canvas.gameObject.SetActive(true);
+            SetDioramaActive(true);
             _rootBackdrop.SetActive(true);
             if (_gameplayHudGroup != null) _gameplayHudGroup.SetActive(false);
             _mainMenuGroup.SetActive(false);
@@ -459,11 +479,12 @@ namespace TambangEmas
             ReloadCurrentScene();
         }
 
-        private void OpenSubPanel(SubPanel panel, bool fromPause = false)
+        private void OpenSubPanel(SubPanel panel, bool fromPause = false, bool returnToSettings = false)
         {
             PlayClickSfx();
             _subPanel = panel;
             _openedSubFromPause = fromPause;
+            _subReturnToSettings = returnToSettings;
 
             if (_pauseGroup != null) _pauseGroup.SetActive(false);
             _modalDimmer.SetActive(true);
@@ -495,6 +516,18 @@ namespace TambangEmas
         {
             PlayClickSfx();
             SaveSettingsToPrefs();
+
+            if (_subReturnToSettings)
+            {
+                _subReturnToSettings = false;
+                _subPanel = SubPanel.Settings;
+                HideSubContentOnly();
+                SyncSettingsUi();
+                _modalDimmer.SetActive(true);
+                _panelSettings.SetActive(true);
+                return;
+            }
+
             _subPanel = SubPanel.None;
             HideSubContentOnly();
 
@@ -646,8 +679,8 @@ namespace TambangEmas
             bool hasSave = HasSavedProgress();
             if (_continueLabel != null)
             {
-                _continueLabel.text = hasSave ? "Continue" : "Continue";
-                _continueLabel.color = hasSave ? new Color(0.98f, 0.94f, 0.84f, 1f) : new Color(0.68f, 0.62f, 0.52f, 0.78f);
+                _continueLabel.text = "C O N T I N U E";
+                _continueLabel.color = hasSave ? Color.white : new Color(0.55f, 0.50f, 0.42f, 0.65f);
             }
             if (_continueBg != null)
             {
@@ -813,9 +846,17 @@ namespace TambangEmas
         private void BuildMenuUi()
         {
             EnsureEventSystem();
-            _uiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if (_uiFont == null) _uiFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            Font legacyFallback = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (legacyFallback == null) legacyFallback = Resources.GetBuiltinResource<Font>("Arial.ttf");
 
+            _uiFont = TryCreateDynamicFont(new[] { "Bahnschrift", "Trebuchet MS", "Segoe UI", "Arial" }, 26) ?? legacyFallback;
+            _goldButtonFont = TryCreateDynamicFont(new[] { "Book Antiqua", "Palatino Linotype", "Constantia", "Georgia" }, 42) ?? _uiFont;
+            _titleFont = TryCreateDynamicFont(new[] { "Book Antiqua", "Palatino Linotype", "Constantia", "Georgia" }, 76) ?? _goldButtonFont;
+
+            _blackGradientSprite = CreateLeftBlackGradientSprite();
+            _sleekBrassSprite = CreateSleekButtonSprite(PlankVariant.Brass);
+            _sleekDarkSprite = CreateSleekButtonSprite(PlankVariant.Wood);
+            _sleekDangerSprite = CreateSleekButtonSprite(PlankVariant.Danger);
             _bgCaveSprite = MenuArtFactory.CreateLowPolyCaveWallSprite();
             _woodBeamSprite = MenuArtFactory.CreateWoodBeamSprite();
             _lanternSprite = MenuArtFactory.CreateLanternSprite();
@@ -824,13 +865,15 @@ namespace TambangEmas
             _goldPileSprite = MenuArtFactory.CreateGoldNuggetClusterSprite();
             _signboardSprite = MenuArtFactory.CreateSignboardSprite();
             _chainSprite = MenuArtFactory.CreateChainSprite();
-            _plankBrassSprite = MenuArtFactory.CreatePlankButtonSprite(PlankVariant.Brass);
-            _plankWoodSprite = MenuArtFactory.CreatePlankButtonSprite(PlankVariant.Wood);
-            _plankDangerSprite = MenuArtFactory.CreatePlankButtonSprite(PlankVariant.Danger);
+            _plankBrassSprite = _sleekBrassSprite;
+            _plankWoodSprite = _sleekDarkSprite;
+            _plankDangerSprite = _sleekDangerSprite;
             _starFilledSprite = MenuArtFactory.CreateStarSprite(true);
             _starEmptySprite = MenuArtFactory.CreateStarSprite(false);
             _solidSprite = MenuArtFactory.CreateSolidSprite(Color.white);
             _circleKnobSprite = MenuArtFactory.CreateCircleSprite(32, new Color(0.98f, 0.95f, 0.85f), new Color(0.32f, 0.20f, 0.06f));
+
+            BuildMenuDiorama();
 
             var canvasGo = new GameObject("TambangEmas_MenuCanvas");
             canvasGo.transform.SetParent(transform, false);
@@ -905,45 +948,16 @@ namespace TambangEmas
             _rootBackdrop = CreateUiObj("CaveBackdrop", parent);
             StretchFull(_rootBackdrop);
 
-            // Low-poly cave wall
-            var wall = CreateImage("Wall", _rootBackdrop.transform, _bgCaveSprite, Color.white);
-            StretchFull(wall.gameObject);
+            // Transparent center-right so the live 3D Diorama (miner + pickaxe + rails + gold cart) shines through!
+            // Smooth dark black gradient on left & top/bottom edges for clean AAA menu contrast.
+            var grad = CreateImage("LeftBlackGradient", _rootBackdrop.transform, _blackGradientSprite, Color.white);
+            StretchFull(grad.gameObject);
+            grad.raycastTarget = false;
 
-            // Soft lantern radial glow + hanging lanterns (kiri & kanan atas)
-            CreateAnchoredImage("Glow_Left", _rootBackdrop.transform, _lanternGlowSprite, Color.white,
-                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(280f, -265f), new Vector2(460f, 460f));
-            CreateAnchoredImage("Glow_Right", _rootBackdrop.transform, _lanternGlowSprite, Color.white,
-                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-280f, -265f), new Vector2(460f, 460f));
-
-            CreateAnchoredImage("Lantern_Left", _rootBackdrop.transform, _lanternSprite, Color.white,
-                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(280f, -72f), new Vector2(110f, 250f), new Vector2(0.5f, 1f));
-            CreateAnchoredImage("Lantern_Right", _rootBackdrop.transform, _lanternSprite, Color.white,
-                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-280f, -72f), new Vector2(110f, 250f), new Vector2(0.5f, 1f));
-
-            // Kristal biru kiri bawah & bongkahan emas kanan bawah
-            CreateAnchoredImage("Crystals_BL", _rootBackdrop.transform, _crystalSprite, Color.white,
-                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(104f, 0f), new Vector2(290f, 270f), new Vector2(0f, 0f));
-            CreateAnchoredImage("GoldNuggets_BR", _rootBackdrop.transform, _goldPileSprite, Color.white,
-                new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-104f, 0f), new Vector2(360f, 180f), new Vector2(1f, 0f));
-
-            // Bingkai balok kayu tambang (kiri, kanan, atas)
-            var leftBeam = CreateImage("LeftBeam", _rootBackdrop.transform, _woodBeamSprite, Color.white);
-            leftBeam.type = Image.Type.Sliced;
-            var lrt = leftBeam.rectTransform;
-            lrt.anchorMin = new Vector2(0f, 0f); lrt.anchorMax = new Vector2(0f, 1f);
-            lrt.pivot = new Vector2(0f, 0.5f); lrt.anchoredPosition = Vector2.zero; lrt.sizeDelta = new Vector2(104f, 0f);
-
-            var rightBeam = CreateImage("RightBeam", _rootBackdrop.transform, _woodBeamSprite, Color.white);
-            rightBeam.type = Image.Type.Sliced;
-            var rrt = rightBeam.rectTransform;
-            rrt.anchorMin = new Vector2(1f, 0f); rrt.anchorMax = new Vector2(1f, 1f);
-            rrt.pivot = new Vector2(1f, 0.5f); rrt.anchoredPosition = Vector2.zero; rrt.sizeDelta = new Vector2(104f, 0f);
-
-            var topBeam = CreateImage("TopBeam", _rootBackdrop.transform, _woodBeamSprite, Color.white);
-            topBeam.type = Image.Type.Sliced;
-            var trt = topBeam.rectTransform;
-            trt.anchorMin = new Vector2(0f, 1f); trt.anchorMax = new Vector2(1f, 1f);
-            trt.pivot = new Vector2(0.5f, 1f); trt.anchoredPosition = Vector2.zero; trt.sizeDelta = new Vector2(0f, 82f);
+            CreateAnchoredImage("TopGoldAccent", _rootBackdrop.transform, _solidSprite, new Color(0.84f, 0.62f, 0.18f, 0.35f),
+                new Vector2(0f, 1f), new Vector2(1f, 1f), Vector2.zero, new Vector2(0f, 3f), new Vector2(0.5f, 1f)).raycastTarget = false;
+            CreateAnchoredImage("BottomGoldAccent", _rootBackdrop.transform, _solidSprite, new Color(0.84f, 0.62f, 0.18f, 0.28f),
+                new Vector2(0f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, 3f), new Vector2(0.5f, 0f)).raycastTarget = false;
         }
 
         private void BuildMainMenuGroup(Transform parent)
@@ -951,49 +965,52 @@ namespace TambangEmas
             _mainMenuGroup = CreateUiObj("MainMenuGroup", parent);
             StretchFull(_mainMenuGroup);
 
-            // Rantai gantung papan judul
-            CreateAnchoredImage("Chain_L", _mainMenuGroup.transform, _chainSprite, Color.white,
-                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-330f, -118f), new Vector2(28f, 92f));
-            CreateAnchoredImage("Chain_R", _mainMenuGroup.transform, _chainSprite, Color.white,
-                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(330f, -118f), new Vector2(28f, 92f));
+            // Left-aligned gold emblem title & pure text-only menu buttons (no colored button boxes!)
+            float leftMargin = 112f;
 
-            // Papan judul kayu "TAMBANG EMAS"
-            var sign = CreateImage("TitleSignboard", _mainMenuGroup.transform, _signboardSprite, Color.white);
-            sign.type = Image.Type.Sliced;
-            var srt = sign.rectTransform;
-            srt.anchorMin = srt.anchorMax = new Vector2(0.5f, 1f);
-            srt.pivot = new Vector2(0.5f, 1f);
-            srt.anchoredPosition = new Vector2(0f, -155f);
-            srt.sizeDelta = new Vector2(880f, 224f);
+            // Ornamental gold filigree top bar + diamond accent
+            CreateAnchoredImage("EyebrowAccent", _mainMenuGroup.transform, _solidSprite, new Color(0.96f, 0.76f, 0.22f, 0.95f),
+                new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(leftMargin, 294f), new Vector2(36f, 3f), new Vector2(0f, 0.5f));
 
-            CreateLabel("Title", sign.transform, "GOLD MINE", 84, FontStyle.Bold,
-                new Color(0.95f, 0.77f, 0.25f), TextAnchor.MiddleCenter,
-                new Vector2(0f, 26f), new Vector2(820f, 100f), true);
+            CreateAnchoredLabel("Eyebrow", _mainMenuGroup.transform, "◆  GOLD RUSH EXPEDITION  ◆", 16, FontStyle.Bold,
+                new Color(0.95f, 0.76f, 0.28f, 0.95f), TextAnchor.MiddleLeft,
+                new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(leftMargin + 46f, 294f), new Vector2(520f, 32f), true, false);
 
-            // Garis pemisah tipis emas
-            CreateAnchoredImage("TitleRule", sign.transform, _solidSprite, new Color(0.84f, 0.64f, 0.20f, 0.7f),
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -34f), new Vector2(560f, 2f));
+            var titleTxt = CreateAnchoredLabel("Title", _mainMenuGroup.transform, "GOLD MINE", 96, FontStyle.Bold,
+                new Color(1.00f, 0.83f, 0.26f, 1f), TextAnchor.MiddleLeft,
+                new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(leftMargin, 218f), new Vector2(760f, 118f), true, true);
+            var titleOutline = titleTxt.gameObject.AddComponent<Outline>();
+            titleOutline.effectColor = new Color(0.18f, 0.09f, 0.01f, 0.98f);
+            titleOutline.effectDistance = new Vector2(3.5f, -3.5f);
 
-            CreateLabel("Subtitle", sign.transform, "Descend into the cave. Find the gold.", 28, FontStyle.Normal,
-                new Color(0.96f, 0.90f, 0.75f), TextAnchor.MiddleCenter,
-                new Vector2(0f, -66f), new Vector2(780f, 44f), true);
+            // Double engraved gold rule underneath title
+            CreateAnchoredImage("TitleRuleMain", _mainMenuGroup.transform, _solidSprite, new Color(0.98f, 0.78f, 0.22f, 0.92f),
+                new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(leftMargin, 148f), new Vector2(430f, 3f), new Vector2(0f, 0.5f));
+            CreateAnchoredImage("TitleRuleThin", _mainMenuGroup.transform, _solidSprite, new Color(0.76f, 0.54f, 0.14f, 0.65f),
+                new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(leftMargin, 140f), new Vector2(320f, 1.5f), new Vector2(0f, 0.5f));
 
-            // 7 Tombol papan vertikal di tengah (Play -> Continue -> Settings -> Volume / Audio -> How to Play -> Credits -> Quit / Exit)
-            float startY = 82f;
-            float stepY = 74f;
-            float btnW = 540f;
-            float btnH = 58f;
+            CreateAnchoredLabel("Subtitle", _mainMenuGroup.transform, "Descend into the cave. Claim the gold.", 22, FontStyle.Italic,
+                new Color(0.94f, 0.88f, 0.72f, 0.94f), TextAnchor.MiddleLeft,
+                new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(leftMargin, 104f), new Vector2(560f, 38f), true, false);
 
-            CreatePlankButton(_mainMenuGroup.transform, "Play", PlankVariant.Brass, new Vector2(0f, startY), new Vector2(btnW, 64f), 32, OnPlayClicked);
-            var contBtn = CreatePlankButton(_mainMenuGroup.transform, "Continue", PlankVariant.Wood, new Vector2(0f, startY - stepY), new Vector2(btnW, btnH), 24, OnContinueClicked);
-            _continueBg = contBtn.GetComponent<Image>();
+            // Text-only menu items (NO background boxes!) using gold-emblem display font
+            float startY = 12f;
+            float stepY = 66f;
+            float hitW = 360f;
+
+            CreateTextOnlyMenuButton(_mainMenuGroup.transform, "◆  P L A Y", leftMargin, startY, hitW, 56f, 36,
+                new Color(1.00f, 0.84f, 0.28f, 1f), new Color(1.00f, 0.96f, 0.72f, 1f), OnPlayClicked);
+
+            var contBtn = CreateTextOnlyMenuButton(_mainMenuGroup.transform, "C O N T I N U E", leftMargin, startY - stepY, hitW, 50f, 27,
+                new Color(0.92f, 0.82f, 0.56f, 1f), new Color(1.00f, 0.90f, 0.45f, 1f), OnContinueClicked);
+            _continueBg = null;
             _continueLabel = contBtn.GetComponentInChildren<Text>();
 
-            CreatePlankButton(_mainMenuGroup.transform, "Settings", PlankVariant.Wood, new Vector2(0f, startY - stepY * 2), new Vector2(btnW, btnH), 24, () => OpenSubPanel(SubPanel.Settings));
-            CreatePlankButton(_mainMenuGroup.transform, "Volume / Audio", PlankVariant.Wood, new Vector2(0f, startY - stepY * 3), new Vector2(btnW, btnH), 24, () => OpenSubPanel(SubPanel.VolumeAudio));
-            CreatePlankButton(_mainMenuGroup.transform, "How to Play", PlankVariant.Wood, new Vector2(0f, startY - stepY * 4), new Vector2(btnW, btnH), 24, () => OpenSubPanel(SubPanel.HowToPlay));
-            CreatePlankButton(_mainMenuGroup.transform, "Credits", PlankVariant.Wood, new Vector2(0f, startY - stepY * 5), new Vector2(btnW, btnH), 24, () => OpenSubPanel(SubPanel.Credits));
-            CreatePlankButton(_mainMenuGroup.transform, "Quit / Exit", PlankVariant.Danger, new Vector2(0f, startY - stepY * 6), new Vector2(btnW, btnH), 24, () => OpenSubPanel(SubPanel.QuitConfirm));
+            CreateTextOnlyMenuButton(_mainMenuGroup.transform, "S E T T I N G S", leftMargin, startY - stepY * 2, hitW, 50f, 27,
+                new Color(0.92f, 0.82f, 0.56f, 1f), new Color(1.00f, 0.90f, 0.45f, 1f), () => OpenSubPanel(SubPanel.Settings));
+
+            CreateTextOnlyMenuButton(_mainMenuGroup.transform, "Q U I T", leftMargin, startY - stepY * 3, hitW, 48f, 25,
+                new Color(0.84f, 0.44f, 0.36f, 0.95f), new Color(1.00f, 0.65f, 0.55f, 1f), () => OpenSubPanel(SubPanel.QuitConfirm));
         }
 
         private void BuildWinScreenGroup(Transform parent)
@@ -1096,12 +1113,11 @@ namespace TambangEmas
             CreateAnchoredImage("Rule", _pauseGroup.transform, _solidSprite, new Color(0.84f, 0.64f, 0.20f, 0.65f),
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 210f), new Vector2(500f, 2f));
 
-            CreatePlankButton(_pauseGroup.transform, "Resume", PlankVariant.Brass, new Vector2(0f, 136f), new Vector2(500f, 64f), 28, ResumeFromPause);
-            CreatePlankButton(_pauseGroup.transform, "Settings", PlankVariant.Wood, new Vector2(0f, 54f), new Vector2(500f, 58f), 24, () => OpenSubPanel(SubPanel.Settings, true));
-            CreatePlankButton(_pauseGroup.transform, "Volume / Audio", PlankVariant.Wood, new Vector2(0f, -18f), new Vector2(500f, 58f), 24, () => OpenSubPanel(SubPanel.VolumeAudio, true));
-            CreatePlankButton(_pauseGroup.transform, "How to Play", PlankVariant.Wood, new Vector2(0f, -90f), new Vector2(500f, 58f), 24, () => OpenSubPanel(SubPanel.HowToPlay, true));
-            CreatePlankButton(_pauseGroup.transform, "Main Menu", PlankVariant.Wood, new Vector2(0f, -162f), new Vector2(500f, 58f), 24, OnReturnToMainMenuClicked);
-            CreatePlankButton(_pauseGroup.transform, "Quit / Exit", PlankVariant.Danger, new Vector2(0f, -234f), new Vector2(500f, 58f), 24, () => OpenSubPanel(SubPanel.QuitConfirm, true));
+            CreatePlankButton(_pauseGroup.transform, "Resume", PlankVariant.Brass, new Vector2(0f, 128f), new Vector2(500f, 64f), 28, ResumeFromPause);
+            CreatePlankButton(_pauseGroup.transform, "Settings", PlankVariant.Wood, new Vector2(0f, 44f), new Vector2(500f, 58f), 24, () => OpenSubPanel(SubPanel.Settings, true));
+            CreatePlankButton(_pauseGroup.transform, "How to Play", PlankVariant.Wood, new Vector2(0f, -32f), new Vector2(500f, 58f), 24, () => OpenSubPanel(SubPanel.HowToPlay, true));
+            CreatePlankButton(_pauseGroup.transform, "Main Menu", PlankVariant.Wood, new Vector2(0f, -108f), new Vector2(500f, 58f), 24, OnReturnToMainMenuClicked);
+            CreatePlankButton(_pauseGroup.transform, "Quit / Exit", PlankVariant.Danger, new Vector2(0f, -184f), new Vector2(500f, 58f), 24, () => OpenSubPanel(SubPanel.QuitConfirm, true));
         }
 
         private void BuildVolumePanel(Transform parent)
@@ -1150,12 +1166,12 @@ namespace TambangEmas
 
         private void BuildSettingsPanel(Transform parent)
         {
-            _panelSettings = CreateSubModalBase("SettingsPanel", parent, "Settings", new Vector2(940f, 640f));
+            _panelSettings = CreateSubModalBase("SettingsPanel", parent, "Settings", new Vector2(980f, 730f));
 
             // Baris 1: Graphics Quality (Low / Medium / High)
-            CreateLabel("QLbl", _panelSettings.transform, "Graphics Quality", 25, FontStyle.Bold,
+            CreateLabel("QLbl", _panelSettings.transform, "Graphics Quality", 24, FontStyle.Bold,
                 new Color(0.97f, 0.93f, 0.84f), TextAnchor.MiddleLeft,
-                new Vector2(-225f, 130f), new Vector2(300f, 44f), true);
+                new Vector2(-235f, 182f), new Vector2(300f, 44f), true);
 
             string[] qLabels = { "Low", "Medium", "High" };
             _qualityButtons = new Button[3];
@@ -1163,7 +1179,7 @@ namespace TambangEmas
             {
                 int idx = i;
                 var qBtn = CreatePlankButton(_panelSettings.transform, qLabels[i], PlankVariant.Wood,
-                    new Vector2(20f + i * 145f, 130f), new Vector2(132f, 48f), 21, () =>
+                    new Vector2(20f + i * 145f, 182f), new Vector2(132f, 48f), 21, () =>
                     {
                         PlayClickSfx();
                         _qualityIdx = idx;
@@ -1175,12 +1191,12 @@ namespace TambangEmas
             }
 
             // Baris 2: Display Mode
-            CreateLabel("FSLbl", _panelSettings.transform, "Display Mode", 25, FontStyle.Bold,
+            CreateLabel("FSLbl", _panelSettings.transform, "Display Mode", 24, FontStyle.Bold,
                 new Color(0.97f, 0.93f, 0.84f), TextAnchor.MiddleLeft,
-                new Vector2(-225f, 60f), new Vector2(300f, 44f), true);
+                new Vector2(-235f, 114f), new Vector2(300f, 44f), true);
 
             var fsBtn = CreatePlankButton(_panelSettings.transform, "Fullscreen", PlankVariant.Wood,
-                new Vector2(165f, 60f), new Vector2(422f, 50f), 22, () =>
+                new Vector2(165f, 114f), new Vector2(422f, 50f), 22, () =>
                 {
                     PlayClickSfx();
                     _fullscreen = !_fullscreen;
@@ -1190,7 +1206,7 @@ namespace TambangEmas
             _fullscreenBtnText = fsBtn.GetComponentInChildren<Text>();
 
             // Baris 3: Camera Sensitivity
-            _sensSlider = CreateSliderRow(_panelSettings.transform, "Camera Sensitivity", -14f, 0.06f, 0.45f, _mouseSensitivity, out _sensValueText, v =>
+            _sensSlider = CreateSliderRow(_panelSettings.transform, "Camera Sensitivity", 46f, 0.06f, 0.45f, _mouseSensitivity, out _sensValueText, v =>
             {
                 _mouseSensitivity = v;
                 _sensValueText.text = $"{v:0.00}";
@@ -1198,12 +1214,12 @@ namespace TambangEmas
             });
 
             // Baris 4: Debug HUD
-            CreateLabel("DbgLbl", _panelSettings.transform, "Screen Debug Info", 25, FontStyle.Bold,
+            CreateLabel("DbgLbl", _panelSettings.transform, "Screen Debug Info", 24, FontStyle.Bold,
                 new Color(0.97f, 0.93f, 0.84f), TextAnchor.MiddleLeft,
-                new Vector2(-225f, -86f), new Vector2(300f, 44f), true);
+                new Vector2(-235f, -22f), new Vector2(300f, 44f), true);
 
             var dbgBtn = CreatePlankButton(_panelSettings.transform, "Off", PlankVariant.Wood,
-                new Vector2(165f, -86f), new Vector2(422f, 50f), 22, () =>
+                new Vector2(165f, -22f), new Vector2(422f, 50f), 22, () =>
                 {
                     PlayClickSfx();
                     _showDebugHud = !_showDebugHud;
@@ -1212,9 +1228,20 @@ namespace TambangEmas
                 });
             _debugBtnText = dbgBtn.GetComponentInChildren<Text>();
 
+            // Divider + Extra Menus (Volume / Audio, How to Play, Credits) moved inside Settings!
+            CreateAnchoredImage("SettingsRuleMid", _panelSettings.transform, _solidSprite, new Color(0.84f, 0.64f, 0.20f, 0.45f),
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -68f), new Vector2(820f, 2f));
+
+            CreatePlankButton(_panelSettings.transform, "Volume / Audio", PlankVariant.Wood,
+                new Vector2(-265f, -112f), new Vector2(246f, 52f), 21, () => OpenSubPanel(SubPanel.VolumeAudio, _openedSubFromPause, true));
+            CreatePlankButton(_panelSettings.transform, "How to Play", PlankVariant.Wood,
+                new Vector2(0f, -112f), new Vector2(246f, 52f), 21, () => OpenSubPanel(SubPanel.HowToPlay, _openedSubFromPause, true));
+            CreatePlankButton(_panelSettings.transform, "Credits", PlankVariant.Wood,
+                new Vector2(265f, -112f), new Vector2(246f, 52f), 21, () => OpenSubPanel(SubPanel.Credits, _openedSubFromPause, true));
+
             // Baris 5: Reset saved Continue progress
-            var resetBtn = CreatePlankButton(_panelSettings.transform, "Clear Saved Progress", PlankVariant.Danger,
-                new Vector2(0f, -158f), new Vector2(440f, 50f), 21, () =>
+            CreatePlankButton(_panelSettings.transform, "Clear Saved Progress", PlankVariant.Danger,
+                new Vector2(0f, -184f), new Vector2(440f, 48f), 21, () =>
                 {
                     PlayClickSfx();
                     ClearProgressSave();
@@ -1224,9 +1251,9 @@ namespace TambangEmas
                 });
             _saveStatusText = CreateLabel("SaveStat", _panelSettings.transform, "", 18, FontStyle.Normal,
                 new Color(0.86f, 0.78f, 0.62f), TextAnchor.MiddleCenter,
-                new Vector2(0f, -200f), new Vector2(600f, 28f), true);
+                new Vector2(0f, -224f), new Vector2(600f, 28f), true);
 
-            CreatePlankButton(_panelSettings.transform, "Back", PlankVariant.Wood, new Vector2(0f, -252f), new Vector2(440f, 58f), 25, CloseSubPanel);
+            CreatePlankButton(_panelSettings.transform, "Back", PlankVariant.Wood, new Vector2(0f, -284f), new Vector2(440f, 56f), 25, CloseSubPanel);
         }
 
         private void SyncSettingsUi()
@@ -1266,7 +1293,7 @@ namespace TambangEmas
                 "MISSION OBJECTIVES\n" +
                 "1. Pick up the mining tool (Pickaxe) at the Foreman Hut first.\n" +
                 "2. Take the Elevator down to Layers 1, 2, and 3 to find 2 gold spots per layer.\n" +
-                "3. Each layer has a unique hazard: L1 = Cave Creatures ([F] to fight), L2 = Falling Rocks, L3 = Magma Fissures & Crystal Shockwaves ([Space] to jump / [F] to smash)!\n" +
+                "3. Each layer has a realistic hazard: L1 = Cave Wildlife ([F] to fight), L2 = Falling Mine Rocks, L3 = Toxic Sulfur Gas Leaks (-HP), Landslide Dust & Groundwater Seepage!\n" +
                 "4. Collect all gold & exchange them at the Mine Workshop.";
 
             CreateLabel("GuideText", _panelHowToPlay.transform, guide, 23, FontStyle.Normal,
@@ -1351,7 +1378,7 @@ namespace TambangEmas
             float topY = size.y * 0.5f - 62f;
             CreateLabel("Title", panel.transform, title, 46, FontStyle.Bold,
                 new Color(0.95f, 0.77f, 0.25f), TextAnchor.MiddleCenter,
-                new Vector2(0f, topY), new Vector2(size.x - 80f, 64f), true);
+                new Vector2(0f, topY), new Vector2(size.x - 80f, 64f), true, true);
 
             CreateAnchoredImage("Rule", panel.transform, _solidSprite, new Color(0.84f, 0.64f, 0.20f, 0.75f),
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, topY - 46f), new Vector2(size.x - 160f, 2f));
@@ -1483,7 +1510,7 @@ namespace TambangEmas
         }
 
         private Text CreateLabel(string name, Transform parent, string content, int fontSize, FontStyle style,
-            Color color, TextAnchor align, Vector2 pos, Vector2 size, bool withShadow)
+            Color color, TextAnchor align, Vector2 pos, Vector2 size, bool withShadow, bool useTitleFont = false)
         {
             var go = CreateUiObj(name, parent);
             var rt = go.GetComponent<RectTransform>();
@@ -1492,7 +1519,7 @@ namespace TambangEmas
             rt.sizeDelta = size;
 
             var txt = go.AddComponent<Text>();
-            txt.font = _uiFont;
+            txt.font = (useTitleFont && _titleFont != null) ? _titleFont : _uiFont;
             txt.text = content;
             txt.fontSize = fontSize;
             txt.fontStyle = style;
@@ -1508,6 +1535,583 @@ namespace TambangEmas
                 sh.effectDistance = new Vector2(2f, -2f);
             }
             return txt;
+        }
+
+        private Text CreateAnchoredLabel(string name, Transform parent, string content, int fontSize, FontStyle style,
+            Color color, TextAnchor align, Vector2 anchorMin, Vector2 anchorMax, Vector2 pos, Vector2 size, bool withShadow, bool useTitleFont)
+        {
+            var txt = CreateLabel(name, parent, content, fontSize, style, color, align, pos, size, withShadow, useTitleFont);
+            var rt = txt.rectTransform;
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.pivot = new Vector2(0f, 0.5f);
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+            return txt;
+        }
+
+        private Button CreateTextOnlyMenuButton(Transform parent, string label, float leftMargin, float anchoredY,
+            float hitWidth, float hitHeight, int fontSize, Color normalTextCol, Color hoverTextCol, UnityEngine.Events.UnityAction onClick)
+        {
+            var go = CreateUiObj("BtnText_" + label, parent);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
+            rt.pivot = new Vector2(0f, 0.5f);
+            rt.anchoredPosition = new Vector2(leftMargin, anchoredY);
+            rt.sizeDelta = new Vector2(hitWidth, hitHeight);
+
+            // Transparent hit area ONLY — no colored background box!
+            var hitImg = go.AddComponent<Image>();
+            hitImg.sprite = _solidSprite;
+            hitImg.color = new Color(0f, 0f, 0f, 0f);
+            hitImg.raycastTarget = true;
+
+            var txtGo = CreateUiObj("Label", go.transform);
+            var trt = txtGo.GetComponent<RectTransform>();
+            trt.anchorMin = Vector2.zero;
+            trt.anchorMax = Vector2.one;
+            trt.offsetMin = Vector2.zero;
+            trt.offsetMax = Vector2.zero;
+
+            var txt = txtGo.AddComponent<Text>();
+            txt.font = _goldButtonFont != null ? _goldButtonFont : _uiFont;
+            txt.text = label;
+            txt.fontSize = fontSize;
+            txt.fontStyle = FontStyle.Bold;
+            txt.color = Color.white;
+            txt.alignment = TextAnchor.MiddleLeft;
+            txt.horizontalOverflow = HorizontalWrapMode.Overflow;
+            txt.verticalOverflow = VerticalWrapMode.Overflow;
+            txt.raycastTarget = false;
+
+            var outline = txtGo.AddComponent<Outline>();
+            outline.effectColor = new Color(0.14f, 0.08f, 0.01f, 0.92f);
+            outline.effectDistance = new Vector2(2f, -2f);
+
+            var sh = txtGo.AddComponent<Shadow>();
+            sh.effectColor = new Color(0f, 0f, 0f, 0.85f);
+            sh.effectDistance = new Vector2(2.5f, -2.5f);
+
+            var btn = go.AddComponent<Button>();
+            var cb = btn.colors;
+            cb.normalColor = normalTextCol;
+            cb.highlightedColor = hoverTextCol;
+            cb.pressedColor = new Color(0.75f, 0.54f, 0.14f, 1f);
+            cb.selectedColor = hoverTextCol;
+            cb.colorMultiplier = 1f;
+            cb.fadeDuration = 0.08f;
+            btn.colors = cb;
+            btn.targetGraphic = txt;
+            btn.onClick.AddListener(onClick);
+
+            return btn;
+        }
+
+        private Button CreateAnchoredPlankButton(Transform parent, string label, PlankVariant variant,
+            Vector2 anchor, Vector2 anchoredPos, Vector2 size, int fontSize, UnityEngine.Events.UnityAction onClick)
+        {
+            var btn = CreatePlankButton(parent, label, variant, anchoredPos, size, fontSize, onClick);
+            var rt = btn.GetComponent<RectTransform>();
+            rt.anchorMin = rt.anchorMax = anchor;
+            rt.anchoredPosition = anchoredPos;
+            return btn;
+        }
+
+        private static Font TryCreateDynamicFont(string[] candidates, int baseSize)
+        {
+            try
+            {
+                string[] installed = Font.GetOSInstalledFontNames();
+                if (installed != null && installed.Length > 0)
+                {
+                    foreach (string c in candidates)
+                    {
+                        foreach (string inst in installed)
+                        {
+                            if (string.Equals(inst, c, System.StringComparison.OrdinalIgnoreCase) ||
+                                inst.IndexOf(c, System.StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                return Font.CreateDynamicFontFromOSFont(inst, baseSize);
+                            }
+                        }
+                    }
+                }
+                return Font.CreateDynamicFontFromOSFont(candidates, baseSize);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private void SetDioramaActive(bool active)
+        {
+            if (_menuDioramaRoot != null)
+                _menuDioramaRoot.SetActive(active);
+
+            if (_menuDioramaCam != null)
+                _menuDioramaCam.enabled = active;
+
+            if (_gameplayMainCam == null && Camera.main != null && Camera.main != _menuDioramaCam)
+                _gameplayMainCam = Camera.main;
+
+            if (_gameplayMainCam != null)
+                _gameplayMainCam.enabled = !active;
+        }
+
+        private void BuildMenuDiorama()
+        {
+            if (_menuDioramaRoot != null) return;
+
+            Vector3 origin = new Vector3(180f, 0f, 0f);
+            _menuDioramaRoot = new GameObject("MainMenu_3DDiorama");
+            _menuDioramaRoot.transform.position = origin;
+
+            // 1. Dedicated cinematic 3D Menu Camera (statis / tidak bergerak)
+            var camGo = new GameObject("MainMenuDioramaCamera");
+            camGo.transform.SetParent(_menuDioramaRoot.transform, false);
+            _dioramaCamBasePos = origin + new Vector3(-0.62f, 1.28f, -4.15f);
+            Vector3 lookTarget = origin + new Vector3(-0.22f, 0.96f, 0.20f);
+            _dioramaCamBaseRot = Quaternion.LookRotation(lookTarget - _dioramaCamBasePos, Vector3.up);
+            camGo.transform.position = _dioramaCamBasePos;
+            camGo.transform.rotation = _dioramaCamBaseRot;
+            _menuDioramaCam = camGo.AddComponent<Camera>();
+            _menuDioramaCam.fieldOfView = 34f;
+            _menuDioramaCam.depth = 10f;
+            _menuDioramaCam.nearClipPlane = 0.1f;
+            _menuDioramaCam.farClipPlane = 42f;
+            _menuDioramaCam.clearFlags = CameraClearFlags.SolidColor;
+            _menuDioramaCam.backgroundColor = new Color(0.015f, 0.013f, 0.012f, 1f);
+
+            // 2. Dark cave rock floor & atmospheric dark cave enclosure
+            Material darkFloorMat = CreateDioramaLitMat(new Color(0.09f, 0.08f, 0.075f), 0.12f, 0f);
+            Material darkWallMat = CreateDioramaLitMat(new Color(0.055f, 0.050f, 0.045f), 0.08f, 0f);
+
+            var floorSlab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floorSlab.name = "MenuFloor";
+            floorSlab.transform.SetParent(_menuDioramaRoot.transform, false);
+            floorSlab.transform.localPosition = new Vector3(0f, -0.05f, 0.5f);
+            floorSlab.transform.localScale = new Vector3(14f, 0.1f, 14f);
+            Destroy(floorSlab.GetComponent<Collider>());
+            floorSlab.GetComponent<Renderer>().material = darkFloorMat;
+
+            var backWall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            backWall.name = "MenuCaveBack";
+            backWall.transform.SetParent(_menuDioramaRoot.transform, false);
+            backWall.transform.localPosition = new Vector3(0.4f, 2.2f, 5.2f);
+            backWall.transform.localScale = new Vector3(16f, 6.5f, 0.6f);
+            Destroy(backWall.GetComponent<Collider>());
+            backWall.GetComponent<Renderer>().material = darkWallMat;
+
+            var rightWall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            rightWall.name = "MenuCaveRight";
+            rightWall.transform.SetParent(_menuDioramaRoot.transform, false);
+            rightWall.transform.localPosition = new Vector3(4.8f, 2.2f, 1.5f);
+            rightWall.transform.localRotation = Quaternion.Euler(0f, 22f, 0f);
+            rightWall.transform.localScale = new Vector3(0.6f, 6.5f, 11f);
+            Destroy(rightWall.GetComponent<Collider>());
+            rightWall.GetComponent<Renderer>().material = darkWallMat;
+
+            // Optional tunnel timber & cave boulders from actual scene assets (clear space at center-right for miner)
+            CloneOptionalSceneProp("L1_Penyangga_Kayu_1", _menuDioramaRoot.transform,
+                origin + new Vector3(1.15f, 0f, 2.75f), Quaternion.Euler(0f, -22f, 0f), 0.92f);
+            CloneOptionalSceneProp("L2_Batu_Penghalang_Besar_1", _menuDioramaRoot.transform,
+                origin + new Vector3(-1.55f, -0.15f, 3.25f), Quaternion.Euler(0f, 40f, 0f), 0.72f);
+            CloneOptionalSceneProp("L1_Batu_Reruntuhan_1", _menuDioramaRoot.transform,
+                origin + new Vector3(2.45f, 0f, 2.15f), Quaternion.Euler(0f, -35f, 0f), 0.95f);
+
+            // 3. Clone USER's actual 3D Mine Rails (L1_Rel_Tambang)
+            GameObject railSrc = GameObject.Find("L1_Rel_Tambang");
+            Quaternion trackRot = Quaternion.Euler(0f, -24f, 0f);
+            if (railSrc != null)
+            {
+                PlacePropCenteredAt(railSrc, _menuDioramaRoot.transform,
+                    origin + new Vector3(1.25f, 0.01f, 0.45f), trackRot, 0.78f);
+            }
+
+            // 4. Clone USER's actual 3D Minecart (L1_Gerobak_Rusak) on the rails, filled with cloned 3D Gold Nuggets!
+            GameObject cartSrc = GameObject.Find("L1_Gerobak_Rusak");
+            Vector3 cartBottomPos = origin + new Vector3(1.22f, 0.08f, 0.55f);
+            if (cartSrc != null)
+            {
+                GameObject cartClone = PlacePropCenteredAt(cartSrc, _menuDioramaRoot.transform, cartBottomPos, trackRot, 1.0f);
+                Bounds cb = ComputeBounds(cartClone);
+                PopulateCartWithGoldNuggets(cartClone.transform, cb);
+            }
+            else
+            {
+                PopulateCartWithGoldNuggets(_menuDioramaRoot.transform, new Bounds(cartBottomPos + Vector3.up * 0.45f, Vector3.one * 0.8f));
+            }
+
+            // 5. Clone USER's actual 3D Hanging Lantern (L1_Lentera_1) + warm flickering point light
+            GameObject lanternSrc = GameObject.Find("L1_Lentera_1");
+            Vector3 lanternPos = origin + new Vector3(1.45f, 2.05f, 1.28f);
+            if (lanternSrc != null)
+            {
+                PlacePropCenteredAt(lanternSrc, _menuDioramaRoot.transform, lanternPos, Quaternion.identity, 1.0f);
+            }
+            var lanternLightGo = new GameObject("MenuLantern_Light");
+            lanternLightGo.transform.SetParent(_menuDioramaRoot.transform, false);
+            lanternLightGo.transform.position = lanternPos + new Vector3(0f, -0.15f, -0.1f);
+            _dioramaLanternLight = lanternLightGo.AddComponent<Light>();
+            _dioramaLanternLight.type = LightType.Point;
+            _dioramaLanternLight.color = new Color(1.0f, 0.72f, 0.30f);
+            _dioramaLanternLight.range = 8.5f;
+            _dioramaLanternLight.intensity = _dioramaLanternBaseIntensity;
+
+            // Soft directional-style warm key light for character helmet/vest + cool cave rim light
+            var keyLightGo = new GameObject("MenuMiner_KeyLight");
+            keyLightGo.transform.SetParent(_menuDioramaRoot.transform, false);
+            keyLightGo.transform.position = origin + new Vector3(-0.35f, 2.25f, -2.05f);
+            Light keyLight = keyLightGo.AddComponent<Light>();
+            keyLight.type = LightType.Point;
+            keyLight.color = new Color(1.0f, 0.90f, 0.78f);
+            keyLight.range = 8.0f;
+            keyLight.intensity = 6.8f;
+
+            var rimLightGo = new GameObject("MenuMiner_RimLight");
+            rimLightGo.transform.SetParent(_menuDioramaRoot.transform, false);
+            rimLightGo.transform.position = origin + new Vector3(2.35f, 2.2f, 2.4f);
+            Light rimLight = rimLightGo.AddComponent<Light>();
+            rimLight.type = LightType.Point;
+            rimLight.color = new Color(0.55f, 0.72f, 0.95f);
+            rimLight.range = 9.0f;
+            rimLight.intensity = 2.6f;
+
+            // 6. Clone USER's actual 3D Miner Character (rompi oranye + helm putih) & 3D Pickaxe (pose diam)
+            BuildClonedMenuMiner(origin + new Vector3(-0.04f, 0f, 0.05f), Quaternion.Euler(0f, 162f, 0f));
+        }
+
+        private void BuildClonedMenuMiner(Vector3 worldPos, Quaternion worldRot)
+        {
+            if (_player == null) return;
+
+            Transform charVisualRoot = _player.transform.Find("Karakter_Pegawai_Penambang");
+            if (charVisualRoot == null)
+            {
+                Animator srcAnim = _player.GetComponentInChildren<Animator>(true);
+                if (srcAnim == null) return;
+                charVisualRoot = srcAnim.transform;
+                while (charVisualRoot.parent != null && charVisualRoot.parent != _player.transform)
+                    charVisualRoot = charVisualRoot.parent;
+            }
+
+            var minerRoot = new GameObject("MenuMiner_CloneRoot");
+            minerRoot.transform.SetParent(_menuDioramaRoot.transform, false);
+            minerRoot.transform.position = worldPos;
+            minerRoot.transform.rotation = worldRot;
+
+            // Keep exact local rotation & Mixamo 0.01 scale from Karakter_Pegawai_Penambang (NO SkinnedMesh bounds rescaling!)
+            GameObject modelClone = Instantiate(charVisualRoot.gameObject, minerRoot.transform, false);
+            modelClone.name = "MenuMiner_Model";
+            modelClone.SetActive(true);
+            modelClone.transform.localPosition = Vector3.zero;
+            modelClone.transform.localRotation = charVisualRoot.localRotation;
+            modelClone.transform.localScale = charVisualRoot.localScale;
+
+            SetLayerRecursive(modelClone, 0);
+            foreach (var col in modelClone.GetComponentsInChildren<Collider>(true)) Destroy(col);
+            foreach (var rb in modelClone.GetComponentsInChildren<Rigidbody>(true)) Destroy(rb);
+            foreach (var aud in modelClone.GetComponentsInChildren<AudioSource>(true)) Destroy(aud);
+            foreach (var recv in modelClone.GetComponentsInChildren<FootstepReceiver>(true)) Destroy(recv);
+            foreach (var animRecv in modelClone.GetComponentsInChildren<PlayerAnimationReceiver>(true)) Destroy(animRecv);
+            foreach (var phOld in modelClone.GetComponentsInChildren<PickaxeHolder>(true)) Destroy(phOld);
+            foreach (var tr in modelClone.GetComponentsInChildren<Transform>(true)) tr.gameObject.SetActive(true);
+            foreach (var r in modelClone.GetComponentsInChildren<Renderer>(true)) r.enabled = true;
+            foreach (var smr in modelClone.GetComponentsInChildren<SkinnedMeshRenderer>(true)) smr.updateWhenOffscreen = true;
+
+            Animator cloneAnim = modelClone.GetComponentInChildren<Animator>(true);
+            if (cloneAnim != null)
+            {
+                cloneAnim.updateMode = AnimatorUpdateMode.UnscaledTime;
+                cloneAnim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                cloneAnim.applyRootMotion = false;
+                cloneAnim.SetFloat("Speed", 0f);
+                cloneAnim.SetBool("Grounded", true);
+                cloneAnim.SetFloat("MotionSpeed", 0f);
+                cloneAnim.Update(0.05f);
+                cloneAnim.speed = 0f; // Diam/statis tanpa animasi bergerak
+            }
+
+            // Clone user's actual 3D Pickaxe and mount into the cloned miner's hand via PickaxeHolder!
+            GameObject pickSrc = (_pickaxeHolder != null && _pickaxeHolder.pickaxe != null)
+                ? _pickaxeHolder.pickaxe.gameObject
+                : GameObject.Find("Beliung_Pickaxe_Pemain");
+
+            if (pickSrc != null)
+            {
+                GameObject pickClone = Instantiate(pickSrc, minerRoot.transform, false);
+                pickClone.name = "MenuPickaxe_Clone";
+                pickClone.SetActive(true);
+                SetLayerRecursive(pickClone, 0);
+                pickClone.transform.localScale = pickSrc.transform.lossyScale;
+                foreach (var tr in pickClone.GetComponentsInChildren<Transform>(true)) tr.gameObject.SetActive(true);
+                foreach (var r in pickClone.GetComponentsInChildren<Renderer>(true)) r.enabled = true;
+                foreach (var col in pickClone.GetComponentsInChildren<Collider>(true)) Destroy(col);
+                foreach (var rb in pickClone.GetComponentsInChildren<Rigidbody>(true)) Destroy(rb);
+
+                var menuHolder = minerRoot.AddComponent<PickaxeHolder>();
+                menuHolder.overrideCharacterRoot = minerRoot.transform;
+                menuHolder.pickaxe = pickClone.transform;
+                menuHolder.startEquipped = true;
+                menuHolder.useLeftHand = true;
+                menuHolder.autoAlign = true;
+                menuHolder.animateArm = true;
+                menuHolder.holdPose = new Vector2(-18f, -38f);
+                menuHolder.tiltEuler = new Vector3(18f, 0f, 0f);
+                menuHolder.EquipPickaxe();
+            }
+        }
+
+        private static void SetLayerRecursive(GameObject go, int layer)
+        {
+            if (go == null) return;
+            go.layer = layer;
+            foreach (Transform t in go.transform)
+                SetLayerRecursive(t.gameObject, layer);
+        }
+
+        private void PopulateCartWithGoldNuggets(Transform cartParent, Bounds cartBounds)
+        {
+            GameObject goldSrc = null;
+            if (_goldManager != null && _goldManager.goldItems != null)
+            {
+                for (int i = 0; i < _goldManager.goldItems.Length; i++)
+                {
+                    if (_goldManager.goldItems[i] != null)
+                    {
+                        goldSrc = _goldManager.goldItems[i].gameObject;
+                        break;
+                    }
+                }
+            }
+
+            Material fallbackGoldMat = CreateDioramaLitMat(new Color(0.98f, 0.78f, 0.16f), 0.85f, 0.75f);
+            float topY = cartBounds.max.y - 0.04f;
+            Vector3 c = cartBounds.center;
+
+            Vector3[] offsets =
+            {
+                new Vector3(0.00f, 0.11f, 0.00f),
+                new Vector3(-0.21f, 0.04f, 0.14f),
+                new Vector3(0.21f, 0.05f, -0.14f),
+                new Vector3(-0.16f, 0.05f, -0.18f),
+                new Vector3(0.18f, 0.03f, 0.16f),
+                new Vector3(0.05f, 0.16f, -0.05f),
+                new Vector3(-0.07f, 0.15f, 0.06f),
+                new Vector3(0.02f, 0.08f, 0.20f)
+            };
+
+            for (int i = 0; i < offsets.Length; i++)
+            {
+                Vector3 pos = new Vector3(c.x + offsets[i].x, topY + offsets[i].y, c.z + offsets[i].z);
+                Quaternion rot = Quaternion.Euler(i * 37f, i * 71f, i * 23f);
+
+                var nuggetPivot = new GameObject("MenuGoldPivot_" + i);
+                nuggetPivot.transform.SetParent(cartParent, true);
+                nuggetPivot.transform.position = pos;
+                nuggetPivot.transform.rotation = rot;
+
+                bool builtFromScene = false;
+                if (goldSrc != null)
+                {
+                    MeshFilter[] srcFilters = goldSrc.GetComponentsInChildren<MeshFilter>(true);
+                    if (srcFilters != null && srcFilters.Length > 0)
+                    {
+                        var holder = new GameObject("GoldParts");
+                        holder.transform.SetParent(nuggetPivot.transform, false);
+
+                        Bounds localAgg = new Bounds();
+                        bool hasAgg = false;
+
+                        foreach (var sf in srcFilters)
+                        {
+                            if (sf == null || sf.sharedMesh == null) continue;
+                            var part = new GameObject(sf.name);
+                            part.transform.SetParent(holder.transform, false);
+                            var pmf = part.AddComponent<MeshFilter>();
+                            pmf.sharedMesh = sf.sharedMesh;
+                            var pmr = part.AddComponent<MeshRenderer>();
+                            var smr = sf.GetComponent<MeshRenderer>();
+                            pmr.sharedMaterial = (smr != null && smr.sharedMaterial != null) ? smr.sharedMaterial : fallbackGoldMat;
+
+                            Matrix4x4 rel = goldSrc.transform.worldToLocalMatrix * sf.transform.localToWorldMatrix;
+                            part.transform.localPosition = rel.GetColumn(3);
+                            part.transform.localRotation = rel.rotation;
+                            part.transform.localScale = rel.lossyScale;
+
+                            Bounds mb = sf.sharedMesh.bounds;
+                            Vector3 bc = rel.MultiplyPoint3x4(mb.center);
+                            Vector3 bs = Vector3.Scale(mb.size, rel.lossyScale);
+                            Bounds pb = new Bounds(bc, new Vector3(Mathf.Abs(bs.x), Mathf.Abs(bs.y), Mathf.Abs(bs.z)));
+                            if (!hasAgg) { localAgg = pb; hasAgg = true; }
+                            else localAgg.Encapsulate(pb);
+                        }
+
+                        if (hasAgg && localAgg.size.sqrMagnitude > 0.00001f)
+                        {
+                            float maxAxis = Mathf.Max(0.001f, Mathf.Max(localAgg.size.x, Mathf.Max(localAgg.size.y, localAgg.size.z)));
+                            float targetDia = 0.28f + (i % 3) * 0.05f;
+                            float sc = targetDia / maxAxis;
+                            holder.transform.localScale = Vector3.one * sc;
+                            holder.transform.localPosition = -localAgg.center * sc;
+                            builtFromScene = true;
+                        }
+                        else
+                        {
+                            Destroy(holder);
+                        }
+                    }
+                }
+
+                if (!builtFromScene)
+                {
+                    GameObject chunk = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    chunk.name = "MenuGoldChunk_" + i;
+                    chunk.transform.SetParent(nuggetPivot.transform, false);
+                    chunk.transform.localPosition = Vector3.zero;
+                    chunk.transform.localScale = new Vector3(0.24f, 0.18f, 0.22f);
+                    Destroy(chunk.GetComponent<Collider>());
+                    chunk.GetComponent<Renderer>().material = fallbackGoldMat;
+                }
+            }
+
+            // Warm gold glint light right above the nuggets in the cart
+            var goldGlintGo = new GameObject("MenuCartGold_Glint");
+            goldGlintGo.transform.SetParent(cartParent, true);
+            goldGlintGo.transform.position = new Vector3(c.x, topY + 0.45f, c.z);
+            Light gl = goldGlintGo.AddComponent<Light>();
+            gl.type = LightType.Point;
+            gl.color = new Color(1.0f, 0.84f, 0.28f);
+            gl.range = 2.6f;
+            gl.intensity = 2.4f;
+        }
+
+        private GameObject CloneOptionalSceneProp(string objName, Transform parent, Vector3 targetBottomCenter, Quaternion rot, float scale)
+        {
+            GameObject src = GameObject.Find(objName);
+            if (src == null) return null;
+            return PlacePropCenteredAt(src, parent, targetBottomCenter, rot, scale);
+        }
+
+        private static GameObject PlacePropCenteredAt(GameObject src, Transform parent, Vector3 targetBottomCenter, Quaternion rot, float scale)
+        {
+            var pivot = new GameObject(src.name + "_MenuPivot");
+            pivot.transform.SetParent(parent, false);
+            pivot.transform.position = targetBottomCenter;
+            pivot.transform.rotation = rot;
+            pivot.transform.localScale = Vector3.one * scale;
+
+            GameObject clone = Instantiate(src, pivot.transform, false);
+            clone.name = src.name + "_Clone";
+            clone.SetActive(true);
+            foreach (var col in clone.GetComponentsInChildren<Collider>(true)) Destroy(col);
+            foreach (var rb in clone.GetComponentsInChildren<Rigidbody>(true)) Destroy(rb);
+            foreach (var r in clone.GetComponentsInChildren<Renderer>(true)) r.enabled = true;
+
+            Bounds b = ComputeBounds(clone);
+            if (b.size.sqrMagnitude > 0.0001f)
+            {
+                Vector3 currentBottom = new Vector3(b.center.x, b.min.y, b.center.z);
+                clone.transform.position += (targetBottomCenter - currentBottom);
+            }
+            return pivot;
+        }
+
+        private static Bounds ComputeBounds(GameObject root)
+        {
+            Renderer[] rends = root.GetComponentsInChildren<Renderer>(true);
+            if (rends == null || rends.Length == 0) return new Bounds(root.transform.position, Vector3.zero);
+            Bounds b = rends[0].bounds;
+            for (int i = 1; i < rends.Length; i++) b.Encapsulate(rends[i].bounds);
+            return b;
+        }
+
+        private static Material CreateDioramaLitMat(Color col, float smoothness, float metallic)
+        {
+            Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            Material m = new Material(sh);
+            m.color = col;
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", col);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metallic);
+            return m;
+        }
+
+        private static Sprite CreateSleekButtonSprite(PlankVariant variant)
+        {
+            const int w = 128;
+            const int h = 64;
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+
+            for (int y = 0; y < h; y++)
+            {
+                float ny = y / (float)(h - 1);
+                for (int x = 0; x < w; x++)
+                {
+                    bool border = (x == 0 || x == w - 1 || y == 0 || y == h - 1);
+                    bool topHighlight = (y == h - 2 && x > 0 && x < w - 1);
+                    Color c;
+
+                    if (variant == PlankVariant.Brass)
+                    {
+                        Color top = new Color(0.96f, 0.78f, 0.28f, 1f);
+                        Color bot = new Color(0.75f, 0.50f, 0.10f, 1f);
+                        c = Color.Lerp(bot, top, ny);
+                        if (border) c = new Color(0.22f, 0.14f, 0.03f, 1f);
+                        else if (topHighlight) c = new Color(1.0f, 0.90f, 0.55f, 1f);
+                    }
+                    else if (variant == PlankVariant.Danger)
+                    {
+                        Color top = new Color(0.16f, 0.06f, 0.06f, 0.90f);
+                        Color bot = new Color(0.10f, 0.04f, 0.04f, 0.92f);
+                        c = Color.Lerp(bot, top, ny);
+                        if (x >= 1 && x <= 5 && y > 1 && y < h - 2) c = new Color(0.76f, 0.18f, 0.18f, 1f);
+                        else if (border) c = new Color(0.55f, 0.18f, 0.18f, 0.85f);
+                        else if (topHighlight) c = new Color(0.42f, 0.15f, 0.15f, 0.65f);
+                    }
+                    else
+                    {
+                        Color top = new Color(0.08f, 0.075f, 0.07f, 0.88f);
+                        Color bot = new Color(0.05f, 0.045f, 0.04f, 0.92f);
+                        c = Color.Lerp(bot, top, ny);
+                        if (x >= 1 && x <= 5 && y > 1 && y < h - 2) c = new Color(0.90f, 0.68f, 0.20f, 1f);
+                        else if (border) c = new Color(0.72f, 0.54f, 0.18f, 0.68f);
+                        else if (topHighlight) c = new Color(0.45f, 0.36f, 0.16f, 0.50f);
+                    }
+
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0f, 0f, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(10f, 8f, 10f, 8f));
+        }
+
+        private static Sprite CreateLeftBlackGradientSprite()
+        {
+            const int w = 256;
+            const int h = 64;
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+
+            for (int y = 0; y < h; y++)
+            {
+                float ny = y / (float)(h - 1);
+                float edgeDark = Mathf.Clamp01(Mathf.Max(0f, 0.18f - ny) * 1.4f + Mathf.Max(0f, ny - 0.88f) * 1.6f);
+                for (int x = 0; x < w; x++)
+                {
+                    float nx = x / (float)(w - 1);
+                    // Deep smooth black gradient across left side, transparent over the 3D miner & gold cart on right
+                    float leftFade = Mathf.SmoothStep(0.96f, 0.00f, Mathf.Clamp01((nx - 0.16f) / 0.44f));
+                    float alpha = Mathf.Clamp01(Mathf.Max(leftFade, edgeDark * 0.55f));
+                    tex.SetPixel(x, y, new Color(0.015f, 0.013f, 0.012f, alpha));
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0f, 0f, w, h), new Vector2(0.5f, 0.5f), 100f);
         }
 
         private static string FormatMinutesSeconds(float seconds)

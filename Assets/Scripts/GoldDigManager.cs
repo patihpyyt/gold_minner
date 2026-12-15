@@ -19,9 +19,9 @@ public class GoldDigManager : MonoBehaviour
     {
         "Boss: \"Before the first gold appears, answer first!\"",
         "Boss: \"Nice! One more gold spot in Layer 1.\"",
-        "Boss: \"Layer 2 (Medium): Watch out for falling cave rocks!\"",
-        "Boss: \"Still in Layer 2—dodge red floor rings & grab gold #2!\"",
-        "Boss: \"Layer 3 (Hard): Magma fissures & crystal shockwaves! Jump [Space]!\"",
+        "Boss: \"Layer 2 (Medium): Watch for falling pebbles & ceiling rocks!\"",
+        "Boss: \"Still in Layer 2—watch above for falling rocks & grab gold #2!\"",
+        "Boss: \"Layer 3 (Hard): Dodge toxic sulfur gas leaks, landslide dust & mud seepage!\"",
         "Boss: \"LARGEST GOLD! Dodge hazards & answer right to claim it!\""
     };
 
@@ -188,51 +188,57 @@ public class GoldDigManager : MonoBehaviour
     {
         new GoldQuizQuestion
         {
-            bossPrompt = "Boss: \"Before the first gold appears, answer first!\"",
-            questionText = "The miner takes a pickaxe from the hut, and the foreman ___ too.",
-            options = new[] { "A. do", "B. does", "C. did", "D. is" },
+            bossPrompt = "Boss: \"Layer 1 Challenge — Show you mastered Elliptical Sentences!\"",
+            questionText = "The crew has already inspected the main shaft, and ___ the safety officer.",
+            options = new[] { "A. so does", "B. so has", "C. neither has", "D. too has" },
             correctIndex = 1,
-            explanation = "Answer: B. The first clause is present tense with singular subject \"the foreman\" (he/she/it), so the auxiliary is does."
+            explanation = "Answer: B. 'has already inspected' is Present Perfect (have/has + V3), and the second clause is positive with inverted pattern: So + Aux (has) + Subject."
         },
         new GoldQuizQuestion
         {
-            bossPrompt = "Boss: \"Nice! One more gold spot in Layer 1.\"",
-            questionText = "I don't like snakes, and my partner ___ either.",
-            options = new[] { "A. doesn't", "B. don't", "C. didn't", "D. isn't" },
-            correctIndex = 0,
-            explanation = "Answer: A. The first clause is negative, so use either. Singular subject \"my partner\" takes doesn't."
+            bossPrompt = "Boss: \"Second gold in Layer 1 — watch the tense and negative pattern!\"",
+            questionText = "The rookie miners didn't enter the dark tunnel yesterday, and their supervisor ___.",
+            options = new[] { "A. didn't too", "B. wasn't either", "C. didn't either", "D. neither didn't" },
+            correctIndex = 2,
+            explanation = "Answer: C. A negative past clause ('didn't enter') requires negative auxiliary + 'either' -> 'didn't either'. Never mix negative + 'too' or double negatives."
         },
         new GoldQuizQuestion
         {
-            bossPrompt = "Boss: \"Head down to Layer 2. Watch out for scorpions!\"",
-            questionText = "The scorpion can sting, and the snake ___ too.",
-            options = new[] { "A. does", "B. can", "C. is", "D. did" },
+            bossPrompt = "Boss: \"Layer 2 (Hard) — Watch out for the verb 'had' here!\"",
+            questionText = "Our foreman had a brief safety meeting before entering Layer 2, and the engineers ___.",
+            options = new[] { "A. had too", "B. did too", "C. so did", "D. have too" },
             correctIndex = 1,
-            explanation = "Answer: B. Repeat the modal verb (can) rather than replacing it with do/does."
+            explanation = "Answer: B. Here 'had a meeting' is a past main verb (not had + V3), so it must be replaced by 'did' -> 'did too' ('so did' lacks a subject)."
         },
         new GoldQuizQuestion
         {
-            bossPrompt = "Boss: \"Still in Layer 2, find the second gold vein.\"",
-            questionText = "\"I can't see any gold here.\"  ->  \"Neither ___ I.\"",
-            options = new[] { "A. do", "B. can", "C. am", "D. did" },
+            bossPrompt = "Boss: \"Layer 2 Vein #2 — Spot the sentence with the CORRECT elliptical pattern!\"",
+            questionText = "Which sentence uses the elliptical structure and auxiliary verb CORRECTLY?",
+            options = new[]
+            {
+                "A. The tunnel must be checked, and the lift does too.",
+                "B. He had never seen toxic gas before, and neither had I.",
+                "C. She didn't carry a lantern, and he doesn't either.",
+                "D. The ceiling rocks fell suddenly, and the dust had too."
+            },
             correctIndex = 1,
-            explanation = "Answer: B. Pattern is Neither + auxiliary + subject, matching the modal from the first clause (can't -> can)."
+            explanation = "Answer: B. 'had never seen' is Past Perfect (had + V3) and negative ('never'), so 'neither + had + I' is exact. A/C/D have modal or tense mismatches."
         },
         new GoldQuizQuestion
         {
-            bossPrompt = "Boss: \"Layer 3! Stay sharp, traps are trickier here.\"",
-            questionText = "The foreman had lunch in the office, and the miners ___ too.",
-            options = new[] { "A. had", "B. did", "C. do", "D. have" },
-            correctIndex = 1,
-            explanation = "Answer: B. \"had lunch\" means ate lunch, so had is a past main verb (not auxiliary) and must be replaced with did."
+            bossPrompt = "Boss: \"Layer 3 (Expert) — Watch nearest-subject agreement and double negatives!\"",
+            questionText = "Neither the leaking sulfur vents nor the heavy dust ___ the experienced miners from finishing.",
+            options = new[] { "A. don't stop", "B. stop", "C. stops", "D. aren't stopping" },
+            correctIndex = 2,
+            explanation = "Answer: C. With 'Neither A nor B', never add 'not' (already negative), and the verb agrees with the nearest subject: 'the heavy dust' (singular) -> 'stops'."
         },
         new GoldQuizQuestion
         {
-            bossPrompt = "Boss: \"THIS IS THE BIGGEST ONE! Answer right to claim it!\"",
-            questionText = "Not only the snakes but also the scorpion ___ dangerous in this cave.",
-            options = new[] { "A. are", "B. is", "C. were", "D. be" },
+            bossPrompt = "Boss: \"FINAL LARGEST GOLD! Master both Elliptical & Correlative rules to claim it!\"",
+            questionText = "Not only the veteran miner but also his two assistants ___ already ___ the deepest tunnel.",
+            options = new[] { "A. has / reached", "B. have / reached", "C. was / reaching", "D. did / reached" },
             correctIndex = 1,
-            explanation = "Answer: B. With \"not only ... but also\", the verb agrees with the nearest subject, \"the scorpion\" (singular), so use is."
+            explanation = "Answer: B. With 'Not only A but also B', the verb agrees with the nearest subject 'his two assistants' (plural), and 'already' + V3 requires 'have reached'."
         }
     };
 
@@ -395,15 +401,15 @@ public class GoldDigManager : MonoBehaviour
 
         SkipInvalid();
 
-        if (bossRequests == null || bossRequests.Length == 0 || bossRequests[0].StartsWith("Bos:") || bossRequests[2].Contains("scorpions"))
+        if (bossRequests == null || bossRequests.Length == 0 || bossRequests[0].StartsWith("Bos:") || bossRequests[2].Contains("scorpions") || bossRequests[4].Contains("Magma") || bossRequests[4].Contains("toxic gas") || bossRequests[4].Contains("minecarts") || bossRequests[4].Contains("collapsing") || !bossRequests[4].Contains("sulfur gas"))
         {
             bossRequests = new string[]
             {
                 "Boss: \"Before the first gold appears, answer first!\"",
                 "Boss: \"Nice! One more gold spot in Layer 1.\"",
-                "Boss: \"Layer 2 (Medium): Watch out for falling cave rocks!\"",
-                "Boss: \"Still in Layer 2—dodge red floor rings & grab gold #2!\"",
-                "Boss: \"Layer 3 (Hard): Magma fissures & crystal shockwaves! Jump [Space]!\"",
+                "Boss: \"Layer 2 (Medium): Watch for falling pebbles & ceiling rocks!\"",
+                "Boss: \"Still in Layer 2—watch above for falling rocks & grab gold #2!\"",
+                "Boss: \"Layer 3 (Hard): Dodge toxic sulfur gas leaks, landslide dust & mud seepage!\"",
                 "Boss: \"LARGEST GOLD! Dodge hazards & answer right to claim it!\""
             };
         }
@@ -2192,7 +2198,7 @@ public class GoldDigManager : MonoBehaviour
         GUI.Label(new Rect(px + 38f, qBoxY + 46f, panelW - 76f, 76f), q.questionText, questionStyle);
 
         // 4 Pilihan Ganda (A, B, C, D)
-        var optBtnStyle = new GUIStyle(GUI.skin.button) { fontSize = 19, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
+        var optBtnStyle = new GUIStyle(GUI.skin.button) { fontSize = 19, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, wordWrap = true };
         optBtnStyle.padding = new RectOffset(22, 22, 6, 6);
         optBtnStyle.normal.background = Texture2D.whiteTexture;
         optBtnStyle.hover.background = Texture2D.whiteTexture;

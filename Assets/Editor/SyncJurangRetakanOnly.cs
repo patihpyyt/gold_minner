@@ -483,9 +483,9 @@ namespace TambangEmas.Editor
                 {
                     "Boss: \"Before the first gold appears, answer first!\"",
                     "Boss: \"Nice! One more gold spot in Layer 1.\"",
-                    "Boss: \"Layer 2 (Medium): Watch out for falling cave rocks!\"",
-                    "Boss: \"Still in Layer 2—dodge red floor rings & grab gold #2!\"",
-                    "Boss: \"Layer 3 (Hard): Magma fissures & crystal shockwaves! Jump [Space]!\"",
+                    "Boss: \"Layer 2 (Medium): Watch for falling pebbles & ceiling rocks!\"",
+                    "Boss: \"Still in Layer 2—watch above for falling rocks & grab gold #2!\"",
+                    "Boss: \"Layer 3 (Hard): Dodge toxic sulfur gas leaks, landslide dust & mud seepage!\"",
                     "Boss: \"LARGEST GOLD! Dodge hazards & answer right to claim it!\""
                 };
                 EditorUtility.SetDirty(gdm);
