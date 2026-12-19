@@ -242,7 +242,7 @@ namespace TambangEmas
                 if (!_winTriggered && _goldManager != null && _goldManager.IsMissionCompleted)
                 {
                     _winTriggered = true;
-                    StartCoroutine(ShowWinScreenDelayed(1.25f));
+                    StartCoroutine(ShowWinScreenDelayed(2.6f));
                 }
 
                 // Tombol [Esc] atau [P] untuk membuka Pause Menu (jika tidak ada panel NPC/Buku/Lift/Kuis yang sedang terbuka)

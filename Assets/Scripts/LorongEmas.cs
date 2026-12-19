@@ -4,8 +4,8 @@ public class LorongEmas : MonoBehaviour
 {
     [Header("Ukuran lorong")]
     public float panjang = 20f;
-    public float lebar = 3f;
-    public float tinggi = 2.5f;
+    public float lebar = 2.7f;
+    public float tinggi = 2.35f;
     public float tebal = 0.5f;
     public bool buatDinding = true;
     public Material materialLorong;

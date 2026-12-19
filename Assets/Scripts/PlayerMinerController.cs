@@ -472,12 +472,16 @@ namespace TambangEmas
                 _camPitch = Mathf.Clamp(_camPitch - delta.y * mouseSensitivity, minPitch, maxPitch);
             }
 
-            Vector3 pivot = transform.position + Vector3.up * cameraHeight;
-            Quaternion rot = Quaternion.Euler(_camPitch, _camYaw, 0f);
-            Vector3 desiredOffset = rot * new Vector3(0f, 0f, -cameraDistance);
+            bool isUnderground = transform.position.y < -3.0f;
+            float effCamHeight = isUnderground ? Mathf.Min(cameraHeight, 1.38f) : cameraHeight;
+            float effCamDist = isUnderground ? Mathf.Min(cameraDistance, 3.25f) : cameraDistance;
 
-            float dist = cameraDistance;
-            if (Physics.SphereCast(pivot, 0.22f, desiredOffset.normalized, out RaycastHit hit, cameraDistance, _groundMask, QueryTriggerInteraction.Ignore))
+            Vector3 pivot = transform.position + Vector3.up * effCamHeight;
+            Quaternion rot = Quaternion.Euler(_camPitch, _camYaw, 0f);
+            Vector3 desiredOffset = rot * new Vector3(0f, 0f, -effCamDist);
+
+            float dist = effCamDist;
+            if (Physics.SphereCast(pivot, 0.22f, desiredOffset.normalized, out RaycastHit hit, effCamDist, _groundMask, QueryTriggerInteraction.Ignore))
             {
                 dist = Mathf.Max(0.8f, hit.distance - 0.1f);
             }

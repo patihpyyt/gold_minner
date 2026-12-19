@@ -17,12 +17,12 @@ public class GoldDigManager : MonoBehaviour
     [Header("Permintaan Bos (urutan sama dengan emas)")]
     public string[] bossRequests = new string[]
     {
-        "Boss: \"Before the first gold appears, answer first!\"",
-        "Boss: \"Nice! One more gold spot in Layer 1.\"",
-        "Boss: \"Layer 2 (Medium): Watch for falling pebbles & ceiling rocks!\"",
-        "Boss: \"Still in Layer 2—watch above for falling rocks & grab gold #2!\"",
-        "Boss: \"Layer 3 (Hard): Dodge toxic sulfur gas leaks, landslide dust & mud seepage!\"",
-        "Boss: \"LARGEST GOLD! Dodge hazards & answer right to claim it!\""
+        "Boss: \"Layer 1 (Easy): Dig & answer basic Elliptical Sentence gold quizzes!\"",
+        "Boss: \"Layer 1 (Easy): Nice! Find & solve the second gold quiz in Layer 1.\"",
+        "Boss: \"Layer 2 (Medium): Watch for falling rocks & answer Medium gold quizzes!\"",
+        "Boss: \"Layer 2 (Medium): Dodge ceiling rockfalls & grab gold #2!\"",
+        "Boss: \"Layer 3 (Hard): Dodge sulfur gas, dust & mud, and solve Hard quizzes!\"",
+        "Boss: \"LARGEST GOLD (Hard)! Dodge hazards & solve the final quiz!\""
     };
 
     [Header("Menggali & Mengambil Emas")]
@@ -177,6 +177,7 @@ public class GoldDigManager : MonoBehaviour
     // State Panel Soal Pilihan Ganda saat mengambil emas
     private struct GoldQuizQuestion
     {
+        public string difficulty;
         public string bossPrompt;
         public string questionText;
         public string[] options;
@@ -188,57 +189,63 @@ public class GoldDigManager : MonoBehaviour
     {
         new GoldQuizQuestion
         {
-            bossPrompt = "Boss: \"Layer 1 Challenge — Show you mastered Elliptical Sentences!\"",
-            questionText = "The crew has already inspected the main shaft, and ___ the safety officer.",
-            options = new[] { "A. so does", "B. so has", "C. neither has", "D. too has" },
+            difficulty = "EASY",
+            bossPrompt = "Boss: \"Layer 1 Gold #1 (Easy) — Positive Elliptical Pattern ('too')\"",
+            questionText = "I dig for shiny gold nuggets in this cave, and my partner ___ too.",
+            options = new[] { "A. do", "B. does", "C. did", "D. is" },
             correctIndex = 1,
-            explanation = "Answer: B. 'has already inspected' is Present Perfect (have/has + V3), and the second clause is positive with inverted pattern: So + Aux (has) + Subject."
+            explanation = "Answer: B. Simple Present ('dig'): singular 'my partner' takes 'does' -> 'my partner does too' (PPT: Type 1 Positive 'Too')."
         },
         new GoldQuizQuestion
         {
-            bossPrompt = "Boss: \"Second gold in Layer 1 — watch the tense and negative pattern!\"",
-            questionText = "The rookie miners didn't enter the dark tunnel yesterday, and their supervisor ___.",
-            options = new[] { "A. didn't too", "B. wasn't either", "C. didn't either", "D. neither didn't" },
+            difficulty = "EASY",
+            bossPrompt = "Boss: \"Layer 1 Gold #2 (Easy) — Negative Elliptical Agreement ('either')\"",
+            questionText = "Raka doesn't leave any gold dust behind, and Dina ___ either.",
+            options = new[] { "A. don't", "B. doesn't", "C. didn't", "D. isn't" },
+            correctIndex = 1,
+            explanation = "Answer: B. Negative Present ('doesn't leave') + singular 'Dina' takes 'doesn't' before 'either' (PPT: Type 3 Negative 'Either')."
+        },
+        new GoldQuizQuestion
+        {
+            difficulty = "MEDIUM",
+            bossPrompt = "Boss: \"Layer 2 Gold #1 (Medium) — Negative 'Neither' + Modal Rule\"",
+            questionText = "The rookie miner couldn't lift the heavy gold crate, and ___.",
+            options = new[] { "A. neither can I", "B. neither couldn't I", "C. neither could I", "D. I couldn't too" },
             correctIndex = 2,
-            explanation = "Answer: C. A negative past clause ('didn't enter') requires negative auxiliary + 'either' -> 'didn't either'. Never mix negative + 'too' or double negatives."
+            explanation = "Answer: C. Modal 'could' stays 'could', and 'Neither + Aux + Subject' already carries negative meaning (never add 'not' or 'too')."
         },
         new GoldQuizQuestion
         {
-            bossPrompt = "Boss: \"Layer 2 (Hard) — Watch out for the verb 'had' here!\"",
-            questionText = "Our foreman had a brief safety meeting before entering Layer 2, and the engineers ___.",
+            difficulty = "MEDIUM",
+            bossPrompt = "Boss: \"Layer 2 Gold #2 (Medium) — Watch Out for 'had' (Main Verb vs Aux)\"",
+            questionText = "Our team had two bright gold bars in the cart, and the other crew ___.",
             options = new[] { "A. had too", "B. did too", "C. so did", "D. have too" },
             correctIndex = 1,
-            explanation = "Answer: B. Here 'had a meeting' is a past main verb (not had + V3), so it must be replaced by 'did' -> 'did too' ('so did' lacks a subject)."
+            explanation = "Answer: B. Here 'had two bright gold bars' means owned (past main verb, NOT had + V3), so use 'did' -> 'did too' (PPT: Watch out for 'had')."
         },
         new GoldQuizQuestion
         {
-            bossPrompt = "Boss: \"Layer 2 Vein #2 — Spot the sentence with the CORRECT elliptical pattern!\"",
-            questionText = "Which sentence uses the elliptical structure and auxiliary verb CORRECTLY?",
+            difficulty = "HARD",
+            bossPrompt = "Boss: \"Layer 3 Gold #1 (Hard) — Spot the CORRECT Elliptical Gold Sentence\"",
+            questionText = "Which sentence about gold mining follows ALL Elliptical Sentence rules correctly?",
             options = new[]
             {
-                "A. The tunnel must be checked, and the lift does too.",
-                "B. He had never seen toxic gas before, and neither had I.",
-                "C. She didn't carry a lantern, and he doesn't either.",
-                "D. The ceiling rocks fell suddenly, and the dust had too."
+                "A. Budi had a golden lamp yesterday, and Andi had too.",
+                "B. The scout can spot pure gold ore, and the foreman does too.",
+                "C. She hadn't weighed the raw gold yet, and neither had I.",
+                "D. They don't melt the gold nuggets here, and we don't too."
             },
-            correctIndex = 1,
-            explanation = "Answer: B. 'had never seen' is Past Perfect (had + V3) and negative ('never'), so 'neither + had + I' is exact. A/C/D have modal or tense mismatches."
-        },
-        new GoldQuizQuestion
-        {
-            bossPrompt = "Boss: \"Layer 3 (Expert) — Watch nearest-subject agreement and double negatives!\"",
-            questionText = "Neither the leaking sulfur vents nor the heavy dust ___ the experienced miners from finishing.",
-            options = new[] { "A. don't stop", "B. stop", "C. stops", "D. aren't stopping" },
             correctIndex = 2,
-            explanation = "Answer: C. With 'Neither A nor B', never add 'not' (already negative), and the verb agrees with the nearest subject: 'the heavy dust' (singular) -> 'stops'."
+            explanation = "Answer: C. 'hadn't weighed' is had + V3 (auxiliary), so 'neither had I' is exact. A/B/D violate main-verb 'had', modal 'can', and negative 'too'."
         },
         new GoldQuizQuestion
         {
-            bossPrompt = "Boss: \"FINAL LARGEST GOLD! Master both Elliptical & Correlative rules to claim it!\"",
-            questionText = "Not only the veteran miner but also his two assistants ___ already ___ the deepest tunnel.",
-            options = new[] { "A. has / reached", "B. have / reached", "C. was / reaching", "D. did / reached" },
-            correctIndex = 1,
-            explanation = "Answer: B. With 'Not only A but also B', the verb agrees with the nearest subject 'his two assistants' (plural), and 'already' + V3 requires 'have reached'."
+            difficulty = "HARD",
+            bossPrompt = "Boss: \"Layer 3 FINAL LARGEST GOLD (Hard) — Correlative & Nearest-Subject Rule\"",
+            questionText = "Neither the loose gold coins nor the giant gold nugget ___ been stored in the vault yet.",
+            options = new[] { "A. have", "B. hasn't", "C. haven't", "D. has" },
+            correctIndex = 3,
+            explanation = "Answer: D. 'Neither A nor B' is already negative (never add 'not'), and the verb agrees with the nearest subject 'the giant gold nugget' (singular) -> 'has'."
         }
     };
 
@@ -267,6 +274,18 @@ public class GoldDigManager : MonoBehaviour
     private bool _goldFoundForStep;
     private float _nextAttackTime;
     private bool _wasUnderground;
+
+    // Celebration & Workshop Gold Sale UI state
+    private float _allGoldBannerUntil;
+    private float _saleBannerUntil;
+    private int _saleLastCount;
+    private int _saleLastPts;
+    private bool _saleWasFinalWin;
+    private AudioSource _feedbackAudioSource;
+    private AudioClip _allGoldChimeClip;
+    private AudioClip _goldSaleChimeClip;
+    private Texture2D _goldBannerTex;
+    private Texture2D _goldBannerBorderTex;
 
     private bool IsLiftAtSurface()
     {
@@ -401,16 +420,16 @@ public class GoldDigManager : MonoBehaviour
 
         SkipInvalid();
 
-        if (bossRequests == null || bossRequests.Length == 0 || bossRequests[0].StartsWith("Bos:") || bossRequests[2].Contains("scorpions") || bossRequests[4].Contains("Magma") || bossRequests[4].Contains("toxic gas") || bossRequests[4].Contains("minecarts") || bossRequests[4].Contains("collapsing") || !bossRequests[4].Contains("sulfur gas"))
+        if (bossRequests == null || bossRequests.Length == 0 || bossRequests[0].StartsWith("Bos:") || bossRequests[0].StartsWith("Boss: \"Before the first gold") || bossRequests[2].Contains("scorpions") || bossRequests[4].Contains("Magma") || bossRequests[4].Contains("toxic gas") || bossRequests[4].Contains("minecarts") || bossRequests[4].Contains("collapsing") || !bossRequests[4].Contains("sulfur gas"))
         {
             bossRequests = new string[]
             {
-                "Boss: \"Before the first gold appears, answer first!\"",
-                "Boss: \"Nice! One more gold spot in Layer 1.\"",
-                "Boss: \"Layer 2 (Medium): Watch for falling pebbles & ceiling rocks!\"",
-                "Boss: \"Still in Layer 2—watch above for falling rocks & grab gold #2!\"",
-                "Boss: \"Layer 3 (Hard): Dodge toxic sulfur gas leaks, landslide dust & mud seepage!\"",
-                "Boss: \"LARGEST GOLD! Dodge hazards & answer right to claim it!\""
+                "Boss: \"Layer 1 (Easy): Dig & answer basic Elliptical Sentence gold quizzes!\"",
+                "Boss: \"Layer 1 (Easy): Nice! Find & solve the second gold quiz in Layer 1.\"",
+                "Boss: \"Layer 2 (Medium): Watch for falling rocks & answer Medium gold quizzes!\"",
+                "Boss: \"Layer 2 (Medium): Dodge ceiling rockfalls & grab gold #2!\"",
+                "Boss: \"Layer 3 (Hard): Dodge sulfur gas, dust & mud, and solve Hard quizzes!\"",
+                "Boss: \"LARGEST GOLD (Hard)! Dodge hazards & solve the final quiz!\""
             };
         }
 
@@ -1760,7 +1779,13 @@ public class GoldDigManager : MonoBehaviour
 
         if (_done)
         {
-            Say($"All {_totalValidGold} gold nuggets collected! Return to the surface & exchange at the Mine Workshop!", 5f);
+            _allGoldBannerUntil = Time.time + 6.0f;
+            PlayGoldFeedbackChime(false);
+            if (_player != null)
+            {
+                StartCoroutine(SpawnCombatSparksRoutine(_player.position + Vector3.up * 0.9f, new Color(1f, 0.85f, 0.22f), 20, 4.5f));
+            }
+            Say($"ALL {_totalValidGold} GOLD COLLECTED! Return to the surface & sell at the Mine Workshop!", 5.5f);
         }
         else
         {
@@ -1798,11 +1823,24 @@ public class GoldDigManager : MonoBehaviour
         if (_deliveredGoldCount >= _totalValidGold)
         {
             _missionCompleted = true;
-            Say($"BOSS MISSION COMPLETE! All {_totalValidGold} gold nuggets exchanged! Final Score: {_scorePoints}", 7f);
+            _saleWasFinalWin = true;
+            _saleLastCount = count;
+            _saleLastPts = pts;
+            _saleBannerUntil = Time.time + 5.0f;
+            _allGoldBannerUntil = 0f;
+            PlayGoldFeedbackChime(true);
+            StartCoroutine(SpawnCombatSparksRoutine(_workshopExchangePoint + Vector3.up * 0.9f, new Color(1f, 0.86f, 0.22f), 28, 5.2f));
+            Say($"VICTORY! All {_totalValidGold} gold sold! Final Score: {_scorePoints} Pts", 7f);
         }
         else
         {
-            Say($"Exchanged {count} gold (+{pts} Pts)! Total: {_scorePoints} Pts | Delivered: {_deliveredGoldCount}/{_totalValidGold}", 4f);
+            _saleWasFinalWin = false;
+            _saleLastCount = count;
+            _saleLastPts = pts;
+            _saleBannerUntil = Time.time + 4.5f;
+            PlayGoldFeedbackChime(false);
+            StartCoroutine(SpawnCombatSparksRoutine(_workshopExchangePoint + Vector3.up * 0.9f, new Color(1f, 0.84f, 0.24f), 20, 4.4f));
+            Say($"Sold {count} gold (+{pts} Pts)! Total: {_scorePoints} Pts | Delivered: {_deliveredGoldCount}/{_totalValidGold}", 4f);
         }
         TambangEmas.TambangEmasMenuManager.Instance?.SaveCurrentProgress();
     }
@@ -2087,6 +2125,15 @@ public class GoldDigManager : MonoBehaviour
             }
         }
 
+        if (Time.time < _allGoldBannerUntil && !_missionCompleted)
+        {
+            DrawAllGoldCollectedBanner();
+        }
+        if (Time.time < _saleBannerUntil)
+        {
+            DrawGoldSaleBanner();
+        }
+
         if (Time.time < _msgUntil && _msg != "")
         {
             var ms = new GUIStyle(GUI.skin.box) { fontSize = 26, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = true };
@@ -2095,6 +2142,127 @@ public class GoldDigManager : MonoBehaviour
             float msgW = Mathf.Min(920f, Screen.width - 40f);
             GUI.Box(new Rect((Screen.width - msgW) * 0.5f, Screen.height - 222f, msgW, 58f), _msg, ms);
         }
+    }
+
+    private void EnsureGoldBannerTextures()
+    {
+        if (_goldBannerTex == null)
+        {
+            _goldBannerTex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+            _goldBannerTex.SetPixel(0, 0, new Color(0.08f, 0.06f, 0.03f, 0.92f));
+            _goldBannerTex.Apply();
+        }
+        if (_goldBannerBorderTex == null)
+        {
+            _goldBannerBorderTex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+            _goldBannerBorderTex.SetPixel(0, 0, new Color(0.96f, 0.76f, 0.20f, 0.96f));
+            _goldBannerBorderTex.Apply();
+        }
+    }
+
+    private void DrawFramedGoldCard(Rect r, float alpha)
+    {
+        EnsureGoldBannerTextures();
+        Color prev = GUI.color;
+        GUI.color = new Color(1f, 1f, 1f, alpha);
+        GUI.DrawTexture(new Rect(r.x - 3f, r.y - 3f, r.width + 6f, r.height + 6f), _goldBannerBorderTex);
+        GUI.DrawTexture(r, _goldBannerTex);
+        GUI.color = prev;
+    }
+
+    private void DrawAllGoldCollectedBanner()
+    {
+        float rem = _allGoldBannerUntil - Time.time;
+        float alpha = Mathf.Clamp01(rem * 1.5f);
+        float w = Mathf.Min(640f, Screen.width - 80f);
+        float h = 92f;
+        float x = (Screen.width - w) * 0.5f;
+        float y = 104f;
+
+        DrawFramedGoldCard(new Rect(x, y, w, h), alpha);
+
+        var titleSt = new GUIStyle(GUI.skin.label) { fontSize = 25, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+        titleSt.normal.textColor = new Color(1f, 0.85f, 0.24f, alpha);
+        GUI.Label(new Rect(x + 14f, y + 10f, w - 28f, 36f), $"ALL GOLD COLLECTED  ({_totalValidGold} / {_totalValidGold})", titleSt);
+
+        var subSt = new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+        subSt.normal.textColor = new Color(0.96f, 0.93f, 0.82f, alpha);
+        GUI.Label(new Rect(x + 14f, y + 48f, w - 28f, 32f), "Take the Elevator to the Surface & sell gold at the Mine Workshop!", subSt);
+    }
+
+    private void DrawGoldSaleBanner()
+    {
+        float rem = _saleBannerUntil - Time.time;
+        float alpha = Mathf.Clamp01(rem * 1.6f);
+        float w = Mathf.Min(620f, Screen.width - 80f);
+        float h = _saleWasFinalWin ? 148f : 122f;
+        float x = (Screen.width - w) * 0.5f;
+        float y = 108f;
+
+        DrawFramedGoldCard(new Rect(x, y, w, h), alpha);
+
+        var headSt = new GUIStyle(GUI.skin.label) { fontSize = 24, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+        headSt.normal.textColor = _saleWasFinalWin ? new Color(0.55f, 1f, 0.62f, alpha) : new Color(1f, 0.86f, 0.28f, alpha);
+        string header = _saleWasFinalWin ? "VICTORY — ALL GOLD DELIVERED!" : "GOLD SOLD AT WORKSHOP!";
+        GUI.Label(new Rect(x + 16f, y + 10f, w - 32f, 34f), header, headSt);
+
+        var ptsSt = new GUIStyle(GUI.skin.label) { fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+        ptsSt.normal.textColor = new Color(1f, 0.92f, 0.42f, alpha);
+        GUI.Label(new Rect(x + 16f, y + 44f, w - 32f, 40f), $"+{_saleLastPts} PTS  ({_saleLastCount} Gold Sold)", ptsSt);
+
+        var infoSt = new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Normal, alignment = TextAnchor.MiddleCenter };
+        infoSt.normal.textColor = new Color(0.95f, 0.92f, 0.84f, alpha);
+        string detail = _saleWasFinalWin
+            ? $"Mission Complete! Final Score: {_scorePoints} Pts  |  {_deliveredGoldCount}/{_totalValidGold} Gold"
+            : $"Total Score: {_scorePoints} Pts  |  Delivered: {_deliveredGoldCount}/{_totalValidGold}";
+        GUI.Label(new Rect(x + 16f, y + 86f, w - 32f, 30f), detail, infoSt);
+
+        if (_saleWasFinalWin)
+        {
+            var winNoteSt = new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Italic, alignment = TextAnchor.MiddleCenter };
+            winNoteSt.normal.textColor = new Color(0.84f, 0.96f, 0.72f, alpha);
+            GUI.Label(new Rect(x + 16f, y + 114f, w - 32f, 26f), "Opening Victory Summary...", winNoteSt);
+        }
+    }
+
+    private void PlayGoldFeedbackChime(bool isVictory)
+    {
+        if (_feedbackAudioSource == null)
+        {
+            _feedbackAudioSource = gameObject.AddComponent<AudioSource>();
+            _feedbackAudioSource.spatialBlend = 0f;
+            _feedbackAudioSource.playOnAwake = false;
+        }
+        if (isVictory)
+        {
+            if (_allGoldChimeClip == null)
+                _allGoldChimeClip = BuildChimeClip(new[] { 587.33f, 739.99f, 880f, 1174.66f }, 0.75f);
+            _feedbackAudioSource.PlayOneShot(_allGoldChimeClip, 0.55f);
+        }
+        else
+        {
+            if (_goldSaleChimeClip == null)
+                _goldSaleChimeClip = BuildChimeClip(new[] { 659.25f, 880f, 1046.50f }, 0.45f);
+            _feedbackAudioSource.PlayOneShot(_goldSaleChimeClip, 0.50f);
+        }
+    }
+
+    private static AudioClip BuildChimeClip(float[] notes, float duration)
+    {
+        int sr = 22050;
+        int samples = Mathf.CeilToInt(sr * duration);
+        float[] data = new float[samples];
+        for (int i = 0; i < samples; i++)
+        {
+            float t = (float)i / samples;
+            int idx = Mathf.Clamp((int)(t * notes.Length), 0, notes.Length - 1);
+            float localT = (t * notes.Length) - idx;
+            float env = Mathf.Exp(-localT * 4.2f) * (1f - t * 0.25f);
+            data[i] = Mathf.Sin(2f * Mathf.PI * notes[idx] * ((float)i / sr)) * env * 0.28f;
+        }
+        AudioClip clip = AudioClip.Create("GoldFeedbackChime", samples, 1, sr, false);
+        clip.SetData(data, 0);
+        return clip;
     }
 
     private int GetNearestRemainingGoldOnPlayerLayer(Vector3 playerPos)
@@ -2182,7 +2350,7 @@ public class GoldDigManager : MonoBehaviour
         titleStyle.normal.textColor = new Color(1f, 0.87f, 0.28f);
         string bigTag = (qIdx == goldItems.Length - 1) ? " (LARGEST GOLD)" : "";
         GUI.Label(new Rect(px + 14f, py + 10f, panelW - 28f, 44f),
-            $"ELLIPTICAL SENTENCE QUIZ — GOLD {qIdx + 1}{bigTag}  |  Layer {layer}", titleStyle);
+            $"ELLIPTICAL QUIZ — GOLD {qIdx + 1}{bigTag}  |  Layer {layer} ({q.difficulty})", titleStyle);
 
         // Kotak dialog Bos & Soal
         float qBoxY = py + 78f;

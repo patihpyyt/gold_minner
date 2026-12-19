@@ -137,13 +137,118 @@ namespace TambangEmas
                 _pmc = _player.GetComponent<PlayerMinerController>();
             }
             EnsureHazardRoot();
+            TightenUndergroundCaveDimensions();
             ClampChasmSkirtsAboveLowerCeilings();
+        }
+
+        private bool _caveTightened = false;
+
+        private void TightenUndergroundCaveDimensions()
+        {
+            if (_caveTightened) return;
+            _caveTightened = true;
+
+            // Turunkan atap gua agar jarak ke kepala karakter (~1.75 m) terasa sempit & khas bawah tanah (~2.5-2.8 m)
+            ShiftObjectY("L1_Atap_Gua", -1.15f);
+            ShiftObjectY("L2_Atap_Gua", -1.15f);
+            ShiftObjectY("L3_Atap_Gua", -1.35f);
+
+            // Turunkan lentera & cahaya agar menempel alami ke atap baru tanpa menghalangi kepala pemain
+            for (int i = 1; i <= 5; i++)
+            {
+                ShiftObjectY("L1_Lentera_" + i, -0.78f);
+                ShiftObjectY("L1_Lentera_" + i + "_Light", -0.78f);
+                ShiftObjectY("L2_Lentera_" + i, -0.78f);
+                ShiftObjectY("L2_Lentera_" + i + "_Light", -0.78f);
+                ShiftObjectY("L3_Lentera_" + i, -0.95f);
+                ShiftObjectY("L3_Lentera_" + i + "_Light", -0.95f);
+            }
+
+            // Pendekkan tiang penyangga kayu agar pas menyangga atap rendah dari lantai masing-masing
+            for (int i = 1; i <= 4; i++)
+            {
+                ScaleWorldVertical("L1_Penyangga_Kayu_" + i, 0.72f);
+                ScaleWorldVertical("L2_Penyangga_Kayu_" + i, 0.72f);
+                ScaleWorldVertical("L3_Penyangga_Kayu_" + i, 0.70f);
+            }
+
+            // Turunkan & perkecil panjang stalaktit agar tidak menusuk rendah ke lantai
+            for (int i = 1; i <= 4; i++)
+            {
+                ShiftObjectY("L2_Stalaktit_" + i, -1.15f);
+                ScaleWorldVertical("L2_Stalaktit_" + i, 0.52f);
+                ShiftObjectY("L3_Stalaktit_" + i, -1.35f);
+                ScaleWorldVertical("L3_Stalaktit_" + i, 0.52f);
+            }
+
+            // Rapatkan tinggi lorong tambang (sekitar 2.4 m) agar terasa sempit saat berjalan masuk
+            string[] tunnelNames = { "Lorong_1", "Lorong_2", "Lorong_3", "Lorong_L1", "Lorong_L2", "Lorong_L3" };
+            for (int i = 0; i < tunnelNames.Length; i++)
+            {
+                GameObject tGo = GameObject.Find(tunnelNames[i]);
+                if (tGo == null) continue;
+                Transform root = tGo.transform.Find("Lorong_Isi");
+                if (root == null) root = tGo.transform;
+
+                Transform atap = root.Find("Atap");
+                if (atap != null && atap.localPosition.y > 2.75f)
+                {
+                    float targetInnerH = 2.40f;
+                    float tebal = atap.localScale.y;
+                    Vector3 ap = atap.localPosition;
+                    ap.y = targetInnerH + tebal * 0.5f;
+                    atap.localPosition = ap;
+
+                    string[] wallNames = { "Dinding_Kiri", "Dinding_Kanan", "Ujung", "Penutup_Masuk" };
+                    for (int w = 0; w < wallNames.Length; w++)
+                    {
+                        Transform wt = root.Find(wallNames[w]);
+                        if (wt == null) continue;
+                        Vector3 wp = wt.localPosition;
+                        wp.y = targetInnerH * 0.5f;
+                        wt.localPosition = wp;
+                        Vector3 ws = wt.localScale;
+                        ws.y = targetInnerH;
+                        wt.localScale = ws;
+                    }
+
+                    foreach (Transform child in root)
+                    {
+                        if (child.name.StartsWith("Lampu_Lorong") && child.localPosition.y > 2.25f)
+                        {
+                            Vector3 lp = child.localPosition;
+                            lp.y = 2.20f;
+                            child.localPosition = lp;
+                        }
+                    }
+                }
+            }
+
+            Physics.SyncTransforms();
+        }
+
+        private static void ShiftObjectY(string objName, float deltaY)
+        {
+            GameObject go = GameObject.Find(objName);
+            if (go != null) go.transform.position += Vector3.up * deltaY;
+        }
+
+        private static void ScaleWorldVertical(string objName, float scaleFactor)
+        {
+            GameObject go = GameObject.Find(objName);
+            if (go == null) return;
+            Transform tf = go.transform;
+            Vector3 ls = tf.localScale;
+            if (Mathf.Abs(Vector3.Dot(tf.forward, Vector3.up)) > 0.7f) ls.z *= scaleFactor;
+            else if (Mathf.Abs(Vector3.Dot(tf.up, Vector3.up)) > 0.7f) ls.y *= scaleFactor;
+            else if (Mathf.Abs(Vector3.Dot(tf.right, Vector3.up)) > 0.7f) ls.x *= scaleFactor;
+            tf.localScale = ls;
         }
 
         private void ClampChasmSkirtsAboveLowerCeilings()
         {
-            ClampFloorBelowCeiling("L1_Lantai_Gua", "L2_Atap_Gua", -10.70f);
-            ClampFloorBelowCeiling("L2_Lantai_Gua", "L3_Atap_Gua", -18.45f);
+            ClampFloorBelowCeiling("L1_Lantai_Gua", "L2_Atap_Gua", -11.85f);
+            ClampFloorBelowCeiling("L2_Lantai_Gua", "L3_Atap_Gua", -19.75f);
         }
 
         private static void ClampFloorBelowCeiling(string upperFloorName, string lowerCeilingName, float fallbackMinWorldY)
@@ -158,7 +263,7 @@ namespace TambangEmas
             GameObject ceilGo = GameObject.Find(lowerCeilingName);
             if (ceilGo != null && ceilGo.TryGetComponent<Renderer>(out Renderer ceilRend))
             {
-                safeMinWorldY = Mathf.Max(safeMinWorldY, ceilRend.bounds.max.y + 0.18f);
+                safeMinWorldY = ceilRend.bounds.max.y + 0.18f;
             }
 
             Mesh src = mf.sharedMesh;
@@ -1085,6 +1190,7 @@ namespace TambangEmas
                 }
             );
             colOverLife.color = new ParticleSystem.MinMaxGradient(g);
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
 
             return ps;
         }
@@ -1130,8 +1236,12 @@ namespace TambangEmas
             var vel = ps.velocityOverLifetime;
             vel.enabled = true;
             vel.space = ParticleSystemSimulationSpace.Local;
+            vel.x = new ParticleSystem.MinMaxCurve(-0.08f, 0.08f);
             vel.y = new ParticleSystem.MinMaxCurve(0.18f, 0.42f);
+            vel.z = new ParticleSystem.MinMaxCurve(-0.08f, 0.08f);
+            vel.orbitalX = new ParticleSystem.MinMaxCurve(0f, 0f);
             vel.orbitalY = new ParticleSystem.MinMaxCurve(0.25f, 0.55f);
+            vel.orbitalZ = new ParticleSystem.MinMaxCurve(0f, 0f);
 
             var sizeOverLife = ps.sizeOverLifetime;
             sizeOverLife.enabled = true;
@@ -1160,6 +1270,7 @@ namespace TambangEmas
                 }
             );
             colOverLife.color = new ParticleSystem.MinMaxGradient(g);
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
 
             return ps;
         }
@@ -1348,8 +1459,10 @@ namespace TambangEmas
             var vel = ps.velocityOverLifetime;
             vel.enabled = true;
             vel.space = ParticleSystemSimulationSpace.World;
-            vel.x = new ParticleSystem.MinMaxCurve(driftDir.x * 0.7f, driftDir.x * 1.25f);
-            vel.y = new ParticleSystem.MinMaxCurve(driftDir.y * 0.6f, driftDir.y * 1.15f);
+            float vxA = driftDir.x * 0.7f, vxB = driftDir.x * 1.25f;
+            float vyA = driftDir.y * 0.6f, vyB = driftDir.y * 1.15f;
+            vel.x = new ParticleSystem.MinMaxCurve(Mathf.Min(vxA, vxB), Mathf.Max(vxA, vxB));
+            vel.y = new ParticleSystem.MinMaxCurve(Mathf.Min(vyA, vyB), Mathf.Max(vyA, vyB));
             vel.z = new ParticleSystem.MinMaxCurve(driftDir.z - 0.35f, driftDir.z + 0.35f);
 
             var sizeOverLife = ps.sizeOverLifetime;

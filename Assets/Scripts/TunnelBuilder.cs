@@ -20,8 +20,8 @@ public class TunnelBuilder : MonoBehaviour
     public Tunnel[] tunnels = new Tunnel[3];
 
     [Header("Ukuran")]
-    public float width = 3f;
-    public float height = 3f;
+    public float width = 2.7f;
+    public float height = 2.45f;
     public float wallThickness = 0.4f;
     public float floorThickness = 1.5f;      // jangan di bawah 1 (emas terkubur 0.8)
 
